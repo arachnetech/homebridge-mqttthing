@@ -360,7 +360,7 @@ function makeThing( log, accessoryConfig, api ) {
                 // set up characteristic
                 var charac = service.getCharacteristic( characteristic );
                 charac.on( 'get', function( callback ) {
-                    handleGetStateCallback( callback, state[ property ] );
+                    handleGetStateCallback( callback, mapValueForHomebridge( state[ property ], mapValueFunc ) );
                 } );
                 if( setTopic ) {
                     charac.on( 'set', function( value, callback, context ) {
@@ -1458,9 +1458,7 @@ function makeThing( log, accessoryConfig, api ) {
 
             // Characteristic.OutletInUse
             function characteristic_OutletInUse( service ) {
-                booleanCharacteristic( service, 'outletInUse', Characteristic.OutletInUse, null, config.topics.getInUse, false, function( val ) {
-                    return val ? Characteristic.OutletInUse.IN_USE : Characteristic.OutletInUse.NOT_IN_USE;
-                } );
+                booleanCharacteristic( service, 'outletInUse', Characteristic.OutletInUse, null, config.topics.getInUse );
             }
 
             // Characteristic.Name
