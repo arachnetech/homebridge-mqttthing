@@ -340,6 +340,17 @@ function makeThing( log, accessoryConfig, api ) {
                 return true;
             }
 
+            //! Get (adding if necessary) a characteristic of a service. If the service doesn't list the characteristic
+            //! as required or optional, register it as optional first - otherwise Homebridge 2 logs a warning.
+            function getOrAddCharacteristic( service, characteristic ) {
+                let isKnown = service.testCharacteristic( characteristic ) ||
+                    service.optionalCharacteristics.some( ( c ) => c.UUID === characteristic.UUID );
+                if( !isKnown ) {
+                    service.addOptionalCharacteristic( characteristic );
+                }
+                return service.getCharacteristic( characteristic );
+            }
+
             function setCharacteristic( charac, value ) {
                 if( isValid( charac, value ) ) {
                     charac.setValue( value, undefined, c_mySetContext );
@@ -358,7 +369,7 @@ function makeThing( log, accessoryConfig, api ) {
                 state[ property ] = ( initialValue ? true : false );
 
                 // set up characteristic
-                var charac = service.getCharacteristic( characteristic );
+                var charac = getOrAddCharacteristic( service, characteristic );
                 charac.on( 'get', function( callback ) {
                     handleGetStateCallback( callback, state[ property ] );
                 } );
@@ -451,7 +462,7 @@ function makeThing( log, accessoryConfig, api ) {
                 state[ property ] = initialValue || 0;
 
                 // set up characteristic
-                var charac = service.getCharacteristic( characteristic );
+                var charac = getOrAddCharacteristic( service, characteristic );
 
                 // min/max
                 if( Number.isInteger( minValue ) ) {
@@ -510,7 +521,7 @@ function makeThing( log, accessoryConfig, api ) {
 
                 state[ property ] = defaultValue;
 
-                var charac = service.getCharacteristic( characteristic );
+                var charac = getOrAddCharacteristic( service, characteristic );
 
                 setCharacteristic( charac, defaultValue );
 
@@ -1181,7 +1192,7 @@ function makeThing( log, accessoryConfig, api ) {
                 let initialValue = options.initialValue || 0;
 
                 // set up characteristic
-                var charac = service.getCharacteristic( characteristic );
+                var charac = getOrAddCharacteristic( service, characteristic );
 
                 if( options.minValue !== undefined ) {
                     charac.props.minValue = options.minValue;
@@ -1236,7 +1247,7 @@ function makeThing( log, accessoryConfig, api ) {
                 state[ property ] = initialValue ? initialValue : '';
 
                 // set up characteristic
-                var charac = service.getCharacteristic( characteristic );
+                var charac = getOrAddCharacteristic( service, characteristic );
                 charac.on( 'get', function( callback ) {
                     handleGetStateCallback( callback, state[ property ] );
                 } );
@@ -1272,7 +1283,7 @@ function makeThing( log, accessoryConfig, api ) {
 
                 state[ property ] = initialValue;
 
-                var charac = service.getCharacteristic( characteristic );
+                var charac = getOrAddCharacteristic( service, characteristic );
 
                 // Homekit get
                 if( !eventOnly ) {
@@ -3294,11 +3305,11 @@ function makeThing( log, accessoryConfig, api ) {
                 service = new Service.CarbonMonoxideSensor(name, subtype);
                 characteristic_CarbonMonoxideDetected(service);
                 addSensorOptionalCharacteristics(service);
-                if (config.topics.getcarbonMonoxideLevel) {
-                    characteristic_carbonMonoxideLevel(service);
+                if (config.topics.getCarbonMonoxideLevel) {
+                    characteristic_CarbonMonoxideLevel(service);
                 }
-                if (config.topics.getcarbonMonoxidePeakLevel) {
-                    characteristic_carbonMonoxidePeakLevel(service);
+                if (config.topics.getCarbonMonoxidePeakLevel) {
+                    characteristic_CarbonMonoxidePeakLevel(service);
                 }
             } else if( configType == 'valve' ) {
                 service = new Service.Valve( name, subtype );
@@ -3524,7 +3535,7 @@ function makeThing( log, accessoryConfig, api ) {
 
                 // name override
                 if( config.nameOverride ) {
-                    service.setCharacteristic( Characteristic.ConfiguredName, config.nameOverride );
+                    getOrAddCharacteristic( service, Characteristic.ConfiguredName ).setValue( config.nameOverride );
                 }
             }
 

@@ -5,6 +5,12 @@
 
 # Homebridge MQTT-Thing: Release Notes
 
+### Unreleased
++ Fixed accessories with history enabled failing to load on Homebridge 2 (updated fakegato-history to 0.6.7)
++ Fixed Carbon Monoxide Sensor level and peak level topics
++ Avoid 'Characteristic not in required or optional characteristic section' warnings on Homebridge 2
++ Corrected supported Node.js versions: 20.19+, 22.12+, 24.12+ or 26 (older versions could not load the plugin)
+
 ### Version 1.1.50
 + Allow use with Node.js 24 (thanks, rbswift)
 

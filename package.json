@@ -9,7 +9,7 @@
   },
   "engines": {
     "homebridge": ">=1.11.0 <3.0.0-0",
-    "node": "^18.12.0 || ^20.10.0 || ^22.11.0 || ^24.12.0 || ^26"
+    "node": "^20.19.0 || ^22.12.0 || ^24.12.0 || ^26"
   },
   "repository": {
     "type": "git",
@@ -17,6 +17,7 @@
   },
   "keywords": [
     "homebridge-plugin",
+    "supports-hap",
     "MQTT",
     "homekit",
     "Siri",
@@ -70,7 +71,7 @@
   },
   "homepage": "https://github.com/arachnetech/homebridge-mqttthing#readme",
   "dependencies": {
-    "fakegato-history": "^0.6.2",
+    "fakegato-history": "^0.6.7",
     "homebridge-lib": "^7.2.0",
     "jsonpath": "^1.1.1",
     "jwa": "^2.0.1",
