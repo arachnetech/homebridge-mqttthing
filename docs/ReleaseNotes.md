@@ -8,6 +8,7 @@
 ### Version 1.1.51
 + Fixed thermostat/heater cooler rejecting current temperatures outside the configured min/max temperature range (issues #587, #592)
 + minTemperature/maxTemperature now only extend - never restrict - the range of accepted current temperatures
++ Thermostat no longer adds the non-standard Active characteristic unless setActive/getActive topics are configured (fixes HAP-NodeJS warning)
 
 ### Version 1.1.50
 + Allow use with Node.js 24 (thanks, rbswift)

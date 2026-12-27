@@ -3323,7 +3323,10 @@ function makeThing( log, accessoryConfig, api ) {
                 addSensorOptionalCharacteristics( service );
             } else if( configType == 'thermostat' ) {
                 service = new Service.Thermostat( name, subtype );
-                characteristic_Active( service );
+                // Active is not part of the Thermostat service, so only add it when configured
+                if( config.topics.setActive || config.topics.getActive ) {
+                    characteristic_Active( service );
+                }
                 characteristic_CurrentHeatingCoolingState( service );
                 characteristic_TargetHeatingCoolingState( service );
                 characteristic_CurrentTemperature( service );
