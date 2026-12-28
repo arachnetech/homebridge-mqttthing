@@ -4,7 +4,7 @@
   "description": "Homebridge plugin supporting various services over MQTT",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test --test-force-exit tests/homebridge1.test.js tests/homebridge2.test.js",
     "start": "homebridge -P . -U test"
   },
   "engines": {
@@ -76,5 +76,10 @@
     "jsonpath": "^1.1.1",
     "jwa": "^2.0.1",
     "mqtt": "^4.3.2"
+  },
+  "devDependencies": {
+    "aedes": "^2.2.1",
+    "homebridge-v1": "npm:homebridge@^1.11.4",
+    "homebridge-v2": "npm:homebridge@^2.6.0"
   }
 }
