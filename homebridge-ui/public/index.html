@@ -5,16 +5,28 @@
 
 <div id="mqttthing">
     <div id="list" hidden>
-        <div class="d-flex mb-3" id="platform-row">
-            <select class="form-select me-2" id="platform" aria-label="Platform" hidden></select>
-            <button type="button" class="btn btn-secondary ms-auto" id="edit-platform">MQTT server settings</button>
+        <div class="alert alert-info" id="old" hidden>
+            <p class="mb-2" id="old-text"></p>
+            <button type="button" class="btn btn-primary" id="show-move">Move my accessories</button>
         </div>
-        <div class="list-group mb-3" id="accessories"></div>
-        <p class="text-center" id="no-accessories" hidden>No accessories yet.</p>
-        <div class="text-end mb-3"><button type="button" class="btn btn-primary" id="add">Add accessory</button></div>
-        <p class="small mb-0">Accessories which were set up in version 1 aren't shown here, but keep working. See
-            <a href="https://github.com/arachnetech/homebridge-mqttthing/blob/master/docs/Configuration.md#moving-accessories-to-the-platform"
-                target="_blank" rel="noopener noreferrer">how to move them</a>.</p>
+        <div class="alert alert-success" id="moved" role="status" hidden></div>
+        <div id="platforms"></div>
+    </div>
+
+    <div id="move" hidden>
+        <h5>Move accessories to the platform</h5>
+        <ul class="mb-3" id="move-list"></ul>
+        <ul class="mb-3">
+            <li>They keep their names, rooms and automations in HomeKit.</li>
+            <li>A backup is made first. To go back, restore it under JSON Config in the Homebridge UI.</li>
+            <li>After a restart, they show "No Response" until the first message is received for them. Devices which publish their
+                state as retained messages show it immediately.</li>
+        </ul>
+        <div class="alert alert-warning" id="move-problem" role="alert" hidden></div>
+        <div class="text-end">
+            <button type="button" class="btn btn-secondary me-2" id="cancel-move">Cancel</button>
+            <button type="button" class="btn btn-primary" id="confirm-move">Move</button>
+        </div>
     </div>
 
     <div id="edit" hidden>

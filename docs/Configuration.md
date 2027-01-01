@@ -85,6 +85,12 @@ Accessories in the platform only show HomeKit what is really known:
 
 Accessories keep their room, name and automations in HomeKit if they stay on the same bridge, with the same `name`.
 
+In the Homebridge UI, open the settings of this plugin and click **Move my accessories**. It makes a backup of `config.json`, and moves all accessories at once. Accessories on child bridges stay on them, with a platform for each child bridge. Click Save afterwards, and then restart Homebridge.
+
+To go back, restore the backup under JSON Config in the Homebridge UI, and then restart Homebridge.
+
+To move them by hand instead:
+
 1. Make a backup of Homebridge.
 2. In `config.json`, add the platform as shown above. Move each accessory from the top-level `accessories` section to the `accessories` list of the platform, and remove its `"accessory": "mqttthing"` line. Don't change its `name`, or its `uuid_base` if it has one.
 3. If the accessories use a child bridge, move their `_bridge` setting to the platform without changing it. Accessories on different child bridges need a platform each, with the `_bridge` setting of that child bridge.
