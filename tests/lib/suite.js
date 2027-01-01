@@ -307,6 +307,18 @@ module.exports = function( homebridgePackage ) {
         assert.notEqual( logins.one.id, logins.two.id );
     } );
 
+    test( 'platform: settings form shows each accessory as one list entry', () => {
+        const list = require( '../../config.schema.json' ).layout.find( ( item ) => item.key === 'accessories' );
+        assert.equal( list.items.length, 1 );
+        assert.equal( list.items[ 0 ].type, 'fieldset' );
+    } );
+
+    test( 'platform: MQTT logging can be enabled for all accessories', async () => {
+        createPlatform( { logMqtt: true, accessories: [ { type: 'switch', name: 'logged', logMqtt: false, topics: { getOn: 'logged/get' } } ] } );
+        await send( 'logged/get', 'true' );
+        await until( () => messages.some( ( m ) => m.startsWith( '[logged] Received MQTT: logged/get' ) ), 'log message' );
+    } );
+
     test( 'platform: sensor has no value until a valid one is received', async () => {
         for( const [ type, topic, characteristic, bad, good, value, extra ] of [
             [ 'smokeSensor', 'getSmokeDetected', C.SmokeDetected, 'offline', 'false', 0 ],

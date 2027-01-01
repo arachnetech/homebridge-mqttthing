@@ -35,7 +35,7 @@
                 "readOnly": false,
                 "writeOnly": false,
                 "title": "Log MQTT",
-                "description": "Set to true to enable MQTT logging for this accessory"
+                "description": "Set to true to enable MQTT logging for all accessories"
             },
             "accessories": {
                 "title": "Accessories",
@@ -1796,6 +1796,26 @@
                             "type": "string",
                             "title": "Firmware Revision",
                             "description": "defaults to mqttthing version"
+                        },
+                        "uuid_base": {
+                            "type": "string",
+                            "title": "HomeKit ID",
+                            "description": "Leave empty to use the name. To rename an accessory without losing its room and automations in HomeKit, enter its old name here."
+                        },
+                        "adaptiveLighting": {
+                            "type": "boolean",
+                            "title": "Adaptive Lighting",
+                            "default": true,
+                            "description": "Support adaptive lighting (only for lights with color or color temperature)",
+                            "condition": {
+                                "functionBody": "const accessory = model.accessories[ [].concat( arrayIndices )[ 0 ] ] || {}; return ['lightbulb','lightbulb-ColTemp','lightbulb-Colour','lightbulb-HSV','lightbulb-RGB','lightbulb-RGBW','lightbulb-RGBWW'].includes(accessory.type);"
+                            }
+                        },
+                        "validate": {
+                            "type": "boolean",
+                            "title": "Validate Values",
+                            "default": true,
+                            "description": "Ignore received values which HomeKit does not accept"
                         }
                     },
                     "title": "Accessory"
@@ -1821,284 +1841,294 @@
             "type": "array",
             "title": "Accessories",
             "buttonText": "Add Accessory",
-            "expandable": true,
             "items": [
-                "accessories[].type",
-                {
-                    "key": "accessories[].name",
-                    "condition": {
-                        "functionBody": "const accessory = model.accessories[ [].concat( arrayIndices )[ 0 ] ] || {}; return accessory.type && accessory.type !== 'null';"
-                    }
-                },
                 {
                     "type": "fieldset",
+                    "title": "{{ value.name || \"New Accessory\" }}",
                     "expandable": true,
-                    "title": "MQTT Settings",
-                    "condition": {
-                        "functionBody": "const accessory = model.accessories[ [].concat( arrayIndices )[ 0 ] ] || {}; return accessory.type && accessory.type !== 'null';"
-                    },
                     "items": [
-                        "accessories[].url",
-                        "accessories[].username",
-                        "accessories[].password",
-                        "accessories[].logMqtt",
-                        "accessories[].mqttOptions.keepalive",
-                        "accessories[].mqttPubOptions.retain",
-                        "accessories[].codec",
-                        "accessories[].debounceRecvms",
-                        "accessories[].optimizePublishing"
-                    ]
-                },
-                {
-                    "type": "fieldset",
-                    "expandable": true,
-                    "title": "MQTT Topics",
-                    "condition": {
-                        "functionBody": "const accessory = model.accessories[ [].concat( arrayIndices )[ 0 ] ] || {}; return accessory.type && accessory.type !== 'null';"
-                    },
-                    "items": [
-                        "accessories[].topics.setOn",
-                        "accessories[].topics.getOn",
-                        "accessories[].topics.setHue",
-                        "accessories[].topics.getHue",
-                        "accessories[].topics.setSaturation",
-                        "accessories[].topics.getSaturation",
-                        "accessories[].topics.setBrightness",
-                        "accessories[].topics.getBrightness",
-                        "accessories[].topics.setColorTemperature",
-                        "accessories[].topics.getColorTemperature",
-                        "accessories[].topics.getAirPressure",
-                        "accessories[].topics.getSwitch",
-                        "accessories[].topics.getActive",
-                        "accessories[].topics.setActive",
-                        "accessories[].topics.getAirQuality",
-                        "accessories[].topics.getAirQualityPPM",
-                        "accessories[].topics.getRotationMode",
-                        "accessories[].topics.setRotationMode",
-                        "accessories[].topics.getCarbonDioxideDetected",
-                        "accessories[].topics.getCarbonDioxideLevel",
-                        "accessories[].topics.getCarbonDioxidePeakLevel",
-                        "accessories[].topics.getCarbonMonoxideDetected",
-                        "accessories[].topics.getCarbonMonoxideLevel",
-                        "accessories[].topics.getCarbonMonoxidePeakLevel",
-                        "accessories[].topics.getContactSensorState",
-                        "accessories[].topics.getCoolingThresholdTemperature",
-                        "accessories[].topics.setCoolingThresholdTemperature",
-                        "accessories[].topics.getCurrentAmbientLightLevel",
-                        "accessories[].topics.setTargetDoorState",
-                        "accessories[].topics.getTargetDoorState",
-                        "accessories[].topics.getCurrentDoorState",
-                        "accessories[].topics.getDoorMoving",
-                        "accessories[].topics.getCurrentAirPurifierState",
-                        "accessories[].topics.getCurrentFanState",
-                        "accessories[].topics.getCurrentHeaterCoolerState",
-                        "accessories[].topics.getCurrentHeatingCoolingState",
-                        "accessories[].topics.getCurrentHorizontalTiltAngle",
-                        "accessories[].topics.getCurrentPosition",
-                        "accessories[].topics.getCurrentRelativeHumidity",
-                        "accessories[].topics.getCurrentTemperature",
-                        "accessories[].topics.getCurrentVerticalTiltAngle",
-                        "accessories[].topics.getHeatingThresholdTemperature",
-                        "accessories[].topics.setHeatingThresholdTemperature",
-                        "accessories[].topics.setHoldPosition",
-                        "accessories[].topics.getInUse",
-                        "accessories[].topics.getLeakDetected",
-                        "accessories[].topics.setLockTargetState",
-                        "accessories[].topics.getLockTargetState",
-                        "accessories[].topics.getLockCurrentState",
-                        "accessories[].topics.getMotionDetected",
-                        "accessories[].topics.getMute",
-                        "accessories[].topics.setMute",
-                        "accessories[].topics.getNitrogenDioxideDensity",
-                        "accessories[].topics.getObstructionDetected",
-                        "accessories[].topics.getOccupancyDetected",
-                        "accessories[].topics.getOzoneDensity",
-                        "accessories[].topics.getPM10Density",
-                        "accessories[].topics.getPM2_5Density",
-                        "accessories[].topics.getPositionState",
-                        "accessories[].topics.setDuration",
-                        "accessories[].topics.getDuration",
-                        "accessories[].topics.getRemainingDuration",
-                        "accessories[].topics.setRotationDirection",
-                        "accessories[].topics.getRotationDirection",
-                        "accessories[].topics.setRotationSpeed",
-                        "accessories[].topics.getRotationSpeed",
-                        "accessories[].topics.getSmokeDetected",
-                        "accessories[].topics.getSulphurDioxideDensity",
-                        "accessories[].topics.setSwingMode",
-                        "accessories[].topics.getSwingMode",
-                        "accessories[].topics.setTargetAirPurifierState",
-                        "accessories[].topics.getTargetAirPurifierState",
-                        "accessories[].topics.getTargetFanState",
-                        "accessories[].topics.setTargetFanState",
-                        "accessories[].topics.setTargetHeaterCoolerState",
-                        "accessories[].topics.getTargetHeaterCoolerState",
-                        "accessories[].topics.setTargetHeatingCoolingState",
-                        "accessories[].topics.getTargetHeatingCoolingState",
-                        "accessories[].topics.setTargetHorizontalTiltAngle",
-                        "accessories[].topics.getTargetHorizontalTiltAngle",
-                        "accessories[].topics.setTargetPosition",
-                        "accessories[].topics.getTargetPosition",
-                        "accessories[].topics.setTargetRelativeHumidity",
-                        "accessories[].topics.getTargetRelativeHumidity",
-                        "accessories[].topics.setTargetTemperature",
-                        "accessories[].topics.getTargetTemperature",
-                        "accessories[].topics.setTargetVerticalTiltAngle",
-                        "accessories[].topics.getTargetVerticalTiltAngle",
-                        "accessories[].topics.setTemperatureDisplayUnits",
-                        "accessories[].topics.getTemperatureDisplayUnits",
-                        "accessories[].topics.getVOCDensity",
-                        "accessories[].topics.setVolume",
-                        "accessories[].topics.getVolume",
-                        "accessories[].topics.setActiveInput",
-                        "accessories[].topics.getActiveInput",
-                        "accessories[].topics.setRemoteKey",
-                        "accessories[].topics.getWatts",
-                        "accessories[].topics.getVolts",
-                        "accessories[].topics.getAmperes",
-                        "accessories[].topics.getTotalConsumption",
-                        "accessories[].topics.setTargetState",
-                        "accessories[].topics.getTargetState",
-                        "accessories[].topics.getCurrentState",
-                        "accessories[].topics.getWeatherCondition",
-                        "accessories[].topics.getRain1h",
-                        "accessories[].topics.getRain24h",
-                        "accessories[].topics.getUVIndex",
-                        "accessories[].topics.getVisibility",
-                        "accessories[].topics.getWindDirection",
-                        "accessories[].topics.getWindSpeed",
-                        "accessories[].topics.setHSV",
-                        "accessories[].topics.getHSV",
-                        "accessories[].topics.setRGB",
-                        "accessories[].topics.getRGB",
-                        "accessories[].topics.setRGBW",
-                        "accessories[].topics.getRGBW",
-                        "accessories[].topics.setRGBWW",
-                        "accessories[].topics.getRGBWW",
-                        "accessories[].topics.setWhite",
-                        "accessories[].topics.getWhite",
-                        "accessories[].topics.getStatusActive",
-                        "accessories[].topics.getStatusFault",
-                        "accessories[].topics.getBatteryLevel",
-                        "accessories[].topics.getStatusLowBattery",
-                        "accessories[].topics.getChargingState",
-                        "accessories[].topics.getStatusTampered",
-                        "accessories[].topics.getAltSensorState",
-                        "accessories[].topics.getOnline",
-                        "accessories[].topics.getFilterChangeIndication",
-                        "accessories[].topics.getFilterLifeLevel",
-                        "accessories[].topics.setResetFilterIndication"
-                    ]
-                },
-                {
-                    "type": "fieldset",
-                    "expandable": true,
-                    "title": "Advanced",
-                    "items": [
-                        "accessories[].integerValue",
-                        "accessories[].onValue",
-                        "accessories[].offValue",
-                        "accessories[].otherValueOff",
-                        "accessories[].resetStateAfterms",
-                        "accessories[].turnOffAfterms",
-                        "accessories[].history",
-                        "accessories[].historyOptions.size",
-                        "accessories[].historyOptions.noAutoTimer",
-                        "accessories[].historyOptions.noAutoRepeat",
-                        "accessories[].historyOptions.mergeInterval",
-                        "accessories[].historyOptions.persistencePath",
-                        "accessories[].minTemperature",
-                        "accessories[].maxTemperature",
-                        "accessories[].hex",
-                        "accessories[].hexPrefix",
-                        "accessories[].warmWhite",
-                        "accessories[].coldWhite",
-                        "accessories[].noWhiteMix",
-                        "accessories[].switchWhites",
-                        "accessories[].minColorTemperature",
-                        "accessories[].maxColorTemperature",
-                        "accessories[].minPosition",
-                        "accessories[].maxPosition",
-                        "accessories[].durationTimer",
-                        "accessories[].minDuration",
-                        "accessories[].maxDuration",
-                        "accessories[].confirmationPeriodms",
-                        "accessories[].retryLimit",
-                        "accessories[].confirmationIndicateOffline",
-                        "accessories[].onlineValue",
-                        "accessories[].offlineValue",
+                        "accessories[].type",
                         {
-                            "key": "accessories[].inputs",
-                            "type": "array",
+                            "key": "accessories[].name",
+                            "condition": {
+                                "functionBody": "const accessory = model.accessories[ [].concat( arrayIndices )[ 0 ] ] || {}; return accessory.type && accessory.type !== 'null';"
+                            }
+                        },
+                        {
+                            "type": "fieldset",
+                            "expandable": true,
+                            "title": "MQTT Settings",
+                            "condition": {
+                                "functionBody": "const accessory = model.accessories[ [].concat( arrayIndices )[ 0 ] ] || {}; return accessory.type && accessory.type !== 'null';"
+                            },
                             "items": [
-                                {
-                                    "type": "div",
-                                    "displayFlex": true,
-                                    "flex-direction": "row",
-                                    "items": [
-                                        {
-                                            "key": "accessories[].inputs[].name",
-                                            "flex": "1 1 50px",
-                                            "notitle": true,
-                                            "placeholder": "Input Name"
-                                        },
-                                        {
-                                            "key": "accessories[].inputs[].value",
-                                            "flex": "1 1 50px",
-                                            "notitle": true,
-                                            "placeholder": "Input Value"
-                                        }
-                                    ]
-                                }
+                                "accessories[].url",
+                                "accessories[].username",
+                                "accessories[].password",
+                                "accessories[].logMqtt",
+                                "accessories[].mqttOptions.keepalive",
+                                "accessories[].mqttPubOptions.retain",
+                                "accessories[].codec",
+                                "accessories[].debounceRecvms",
+                                "accessories[].optimizePublishing"
                             ]
                         },
                         {
-                            "type": "help",
-                            "helpvalue": "<strong>MQTT topics to publish on start-up</strong>"
-                        },
-                        {
-                            "key": "accessories[].startPub",
-                            "type": "array",
-                            "title": "Topic",
-                            "expandable": false,
-                            "notitle": true,
+                            "type": "fieldset",
+                            "expandable": true,
+                            "title": "MQTT Topics",
+                            "condition": {
+                                "functionBody": "const accessory = model.accessories[ [].concat( arrayIndices )[ 0 ] ] || {}; return accessory.type && accessory.type !== 'null';"
+                            },
                             "items": [
-                                {
-                                    "type": "div",
-                                    "displayFlex": true,
-                                    "flex-direction": "row",
-                                    "items": [
-                                        {
-                                            "key": "accessories[].startPub[].topic",
-                                            "flex": "1 1 50px",
-                                            "notitle": true,
-                                            "placeholder": "Topic"
-                                        },
-                                        {
-                                            "key": "accessories[].startPub[].message",
-                                            "flex": "1 1 50px",
-                                            "notitle": true,
-                                            "placeholder": "Message"
-                                        }
-                                    ]
-                                }
+                                "accessories[].topics.setOn",
+                                "accessories[].topics.getOn",
+                                "accessories[].topics.setHue",
+                                "accessories[].topics.getHue",
+                                "accessories[].topics.setSaturation",
+                                "accessories[].topics.getSaturation",
+                                "accessories[].topics.setBrightness",
+                                "accessories[].topics.getBrightness",
+                                "accessories[].topics.setColorTemperature",
+                                "accessories[].topics.getColorTemperature",
+                                "accessories[].topics.getAirPressure",
+                                "accessories[].topics.getSwitch",
+                                "accessories[].topics.getActive",
+                                "accessories[].topics.setActive",
+                                "accessories[].topics.getAirQuality",
+                                "accessories[].topics.getAirQualityPPM",
+                                "accessories[].topics.getRotationMode",
+                                "accessories[].topics.setRotationMode",
+                                "accessories[].topics.getCarbonDioxideDetected",
+                                "accessories[].topics.getCarbonDioxideLevel",
+                                "accessories[].topics.getCarbonDioxidePeakLevel",
+                                "accessories[].topics.getCarbonMonoxideDetected",
+                                "accessories[].topics.getCarbonMonoxideLevel",
+                                "accessories[].topics.getCarbonMonoxidePeakLevel",
+                                "accessories[].topics.getContactSensorState",
+                                "accessories[].topics.getCoolingThresholdTemperature",
+                                "accessories[].topics.setCoolingThresholdTemperature",
+                                "accessories[].topics.getCurrentAmbientLightLevel",
+                                "accessories[].topics.setTargetDoorState",
+                                "accessories[].topics.getTargetDoorState",
+                                "accessories[].topics.getCurrentDoorState",
+                                "accessories[].topics.getDoorMoving",
+                                "accessories[].topics.getCurrentAirPurifierState",
+                                "accessories[].topics.getCurrentFanState",
+                                "accessories[].topics.getCurrentHeaterCoolerState",
+                                "accessories[].topics.getCurrentHeatingCoolingState",
+                                "accessories[].topics.getCurrentHorizontalTiltAngle",
+                                "accessories[].topics.getCurrentPosition",
+                                "accessories[].topics.getCurrentRelativeHumidity",
+                                "accessories[].topics.getCurrentTemperature",
+                                "accessories[].topics.getCurrentVerticalTiltAngle",
+                                "accessories[].topics.getHeatingThresholdTemperature",
+                                "accessories[].topics.setHeatingThresholdTemperature",
+                                "accessories[].topics.setHoldPosition",
+                                "accessories[].topics.getInUse",
+                                "accessories[].topics.getLeakDetected",
+                                "accessories[].topics.setLockTargetState",
+                                "accessories[].topics.getLockTargetState",
+                                "accessories[].topics.getLockCurrentState",
+                                "accessories[].topics.getMotionDetected",
+                                "accessories[].topics.getMute",
+                                "accessories[].topics.setMute",
+                                "accessories[].topics.getNitrogenDioxideDensity",
+                                "accessories[].topics.getObstructionDetected",
+                                "accessories[].topics.getOccupancyDetected",
+                                "accessories[].topics.getOzoneDensity",
+                                "accessories[].topics.getPM10Density",
+                                "accessories[].topics.getPM2_5Density",
+                                "accessories[].topics.getPositionState",
+                                "accessories[].topics.setDuration",
+                                "accessories[].topics.getDuration",
+                                "accessories[].topics.getRemainingDuration",
+                                "accessories[].topics.setRotationDirection",
+                                "accessories[].topics.getRotationDirection",
+                                "accessories[].topics.setRotationSpeed",
+                                "accessories[].topics.getRotationSpeed",
+                                "accessories[].topics.getSmokeDetected",
+                                "accessories[].topics.getSulphurDioxideDensity",
+                                "accessories[].topics.setSwingMode",
+                                "accessories[].topics.getSwingMode",
+                                "accessories[].topics.setTargetAirPurifierState",
+                                "accessories[].topics.getTargetAirPurifierState",
+                                "accessories[].topics.getTargetFanState",
+                                "accessories[].topics.setTargetFanState",
+                                "accessories[].topics.setTargetHeaterCoolerState",
+                                "accessories[].topics.getTargetHeaterCoolerState",
+                                "accessories[].topics.setTargetHeatingCoolingState",
+                                "accessories[].topics.getTargetHeatingCoolingState",
+                                "accessories[].topics.setTargetHorizontalTiltAngle",
+                                "accessories[].topics.getTargetHorizontalTiltAngle",
+                                "accessories[].topics.setTargetPosition",
+                                "accessories[].topics.getTargetPosition",
+                                "accessories[].topics.setTargetRelativeHumidity",
+                                "accessories[].topics.getTargetRelativeHumidity",
+                                "accessories[].topics.setTargetTemperature",
+                                "accessories[].topics.getTargetTemperature",
+                                "accessories[].topics.setTargetVerticalTiltAngle",
+                                "accessories[].topics.getTargetVerticalTiltAngle",
+                                "accessories[].topics.setTemperatureDisplayUnits",
+                                "accessories[].topics.getTemperatureDisplayUnits",
+                                "accessories[].topics.getVOCDensity",
+                                "accessories[].topics.setVolume",
+                                "accessories[].topics.getVolume",
+                                "accessories[].topics.setActiveInput",
+                                "accessories[].topics.getActiveInput",
+                                "accessories[].topics.setRemoteKey",
+                                "accessories[].topics.getWatts",
+                                "accessories[].topics.getVolts",
+                                "accessories[].topics.getAmperes",
+                                "accessories[].topics.getTotalConsumption",
+                                "accessories[].topics.setTargetState",
+                                "accessories[].topics.getTargetState",
+                                "accessories[].topics.getCurrentState",
+                                "accessories[].topics.getWeatherCondition",
+                                "accessories[].topics.getRain1h",
+                                "accessories[].topics.getRain24h",
+                                "accessories[].topics.getUVIndex",
+                                "accessories[].topics.getVisibility",
+                                "accessories[].topics.getWindDirection",
+                                "accessories[].topics.getWindSpeed",
+                                "accessories[].topics.setHSV",
+                                "accessories[].topics.getHSV",
+                                "accessories[].topics.setRGB",
+                                "accessories[].topics.getRGB",
+                                "accessories[].topics.setRGBW",
+                                "accessories[].topics.getRGBW",
+                                "accessories[].topics.setRGBWW",
+                                "accessories[].topics.getRGBWW",
+                                "accessories[].topics.setWhite",
+                                "accessories[].topics.getWhite",
+                                "accessories[].topics.getStatusActive",
+                                "accessories[].topics.getStatusFault",
+                                "accessories[].topics.getBatteryLevel",
+                                "accessories[].topics.getStatusLowBattery",
+                                "accessories[].topics.getChargingState",
+                                "accessories[].topics.getStatusTampered",
+                                "accessories[].topics.getAltSensorState",
+                                "accessories[].topics.getOnline",
+                                "accessories[].topics.getFilterChangeIndication",
+                                "accessories[].topics.getFilterLifeLevel",
+                                "accessories[].topics.setResetFilterIndication"
                             ]
                         },
-                        "accessories[].topics.getName"
-                    ]
-                },
-                {
-                    "type": "fieldset",
-                    "expandable": "true",
-                    "title": "Accessory Information",
-                    "items": [
-                        "accessories[].manufacturer",
-                        "accessories[].model",
-                        "accessories[].serialNumber",
-                        "accessories[].firmwareRevision"
+                        {
+                            "type": "fieldset",
+                            "expandable": true,
+                            "title": "Advanced",
+                            "items": [
+                                "accessories[].integerValue",
+                                "accessories[].onValue",
+                                "accessories[].offValue",
+                                "accessories[].otherValueOff",
+                                "accessories[].resetStateAfterms",
+                                "accessories[].turnOffAfterms",
+                                "accessories[].history",
+                                "accessories[].historyOptions.size",
+                                "accessories[].historyOptions.noAutoTimer",
+                                "accessories[].historyOptions.noAutoRepeat",
+                                "accessories[].historyOptions.mergeInterval",
+                                "accessories[].historyOptions.persistencePath",
+                                "accessories[].minTemperature",
+                                "accessories[].maxTemperature",
+                                "accessories[].hex",
+                                "accessories[].hexPrefix",
+                                "accessories[].warmWhite",
+                                "accessories[].coldWhite",
+                                "accessories[].noWhiteMix",
+                                "accessories[].switchWhites",
+                                "accessories[].minColorTemperature",
+                                "accessories[].maxColorTemperature",
+                                "accessories[].minPosition",
+                                "accessories[].maxPosition",
+                                "accessories[].durationTimer",
+                                "accessories[].minDuration",
+                                "accessories[].maxDuration",
+                                "accessories[].confirmationPeriodms",
+                                "accessories[].retryLimit",
+                                "accessories[].confirmationIndicateOffline",
+                                "accessories[].onlineValue",
+                                "accessories[].offlineValue",
+                                {
+                                    "key": "accessories[].inputs",
+                                    "type": "array",
+                                    "items": [
+                                        {
+                                            "type": "div",
+                                            "displayFlex": true,
+                                            "flex-direction": "row",
+                                            "items": [
+                                                {
+                                                    "key": "accessories[].inputs[].name",
+                                                    "flex": "1 1 50px",
+                                                    "notitle": true,
+                                                    "placeholder": "Input Name"
+                                                },
+                                                {
+                                                    "key": "accessories[].inputs[].value",
+                                                    "flex": "1 1 50px",
+                                                    "notitle": true,
+                                                    "placeholder": "Input Value"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "help",
+                                    "helpvalue": "<strong>MQTT topics to publish on start-up</strong>"
+                                },
+                                {
+                                    "key": "accessories[].startPub",
+                                    "type": "array",
+                                    "title": "Topic",
+                                    "expandable": false,
+                                    "notitle": true,
+                                    "items": [
+                                        {
+                                            "type": "div",
+                                            "displayFlex": true,
+                                            "flex-direction": "row",
+                                            "items": [
+                                                {
+                                                    "key": "accessories[].startPub[].topic",
+                                                    "flex": "1 1 50px",
+                                                    "notitle": true,
+                                                    "placeholder": "Topic"
+                                                },
+                                                {
+                                                    "key": "accessories[].startPub[].message",
+                                                    "flex": "1 1 50px",
+                                                    "notitle": true,
+                                                    "placeholder": "Message"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                },
+                                "accessories[].topics.getName",
+                                "accessories[].adaptiveLighting",
+                                "accessories[].validate"
+                            ]
+                        },
+                        {
+                            "type": "fieldset",
+                            "expandable": "true",
+                            "title": "Accessory Information",
+                            "items": [
+                                "accessories[].manufacturer",
+                                "accessories[].model",
+                                "accessories[].serialNumber",
+                                "accessories[].firmwareRevision",
+                                "accessories[].uuid_base"
+                            ]
+                        }
                     ]
                 }
-            ]
+            ],
+            "notitle": true
         }
     ]
 }

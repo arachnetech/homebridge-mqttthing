@@ -4,7 +4,7 @@
 'use strict'; // eslint-disable-line
 
 // Settings of the platform which apply to all accessories without their own
-const sharedSettings = [ 'logMqtt', 'codec' ];
+const sharedSettings = [ 'codec' ];
 
 // Settings which belong to a broker, so they are only shared with accessories which don't have their own URL
 const brokerSettings = [ 'url', 'username', 'password', 'mqttOptions', 'mqttPubOptions' ];
@@ -34,6 +34,8 @@ function makeAccessoryConfig( platformConfig, accessoryConfig ) {
             config[ key ] = platformConfig[ key ];
         }
     }
+    // not overridden by false, as the settings form saves that for every accessory
+    config.logMqtt = Boolean( config.logMqtt || platformConfig.logMqtt );
     if( !isObject( config.topics ) ) {
         config.topics = {};
     }

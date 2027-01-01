@@ -64,10 +64,13 @@ Each accessory has the same settings as described below, but without `accessory`
 
 These settings of the platform are used by all accessories which don't have their own:
 
-   * `logMqtt` and `codec`
+   * `codec`
+   * `logMqtt`, which enables logging for all accessories
    * `url`, `username`, `password`, `mqttOptions` and `mqttPubOptions`. Accessories with their own `url` don't use any of these, so that passwords aren't sent to another broker.
 
 Accessories can also still be configured separately in the `accessories` section of `config.json`, as in version 1. The settings form in the Homebridge UI doesn't show those, so they must be edited in the JSON editor.
+
+**Saving the settings form in the Homebridge UI removes settings which the form doesn't know, from all accessories in the list.** This includes topics with an [apply function](#apply-functions), and the `services` of [grouped accessories](#grouped-accessories). If you use any of these, only edit the configuration in the JSON editor. (This was already the case in version 1.)
 
 ### Differences from separate accessories
 
