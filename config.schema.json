@@ -78,6 +78,12 @@
                                     ]
                                 },
                                 {
+                                    "title": "Carbon Monoxide Sensor",
+                                    "enum": [
+                                        "carbonMonoxideSensor"
+                                    ]
+                                },
+                                {
                                     "title": "Contact Sensor",
                                     "enum": [
                                         "contactSensor"
@@ -1481,6 +1487,12 @@
                             }
                         },
                         "carbonDioxideDetectedValues": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            }
+                        },
+                        "carbonMonoxideDetectedValues": {
                             "type": "array",
                             "items": {
                                 "type": "string"

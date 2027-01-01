@@ -7,6 +7,7 @@
 + **Accessories can now be configured in a platform**, with shared MQTT server settings. Existing configurations keep working without changes
 + **The settings form in the Homebridge UI is now for the platform.** Accessories configured as in version 1 must be edited in the JSON editor, or [moved to the platform](Configuration.md#moving-accessories-to-the-platform), which keeps their HomeKit rooms and automations
 + In the platform, accessories show "No Response" until their state is known, and commands fail when there is no connection to the MQTT server
++ Added the carbon monoxide sensor to the settings form
 + Fixed HSV and RGB lights without separate On topics being shown as off after the device turned them on
 + Errors in codecs while receiving a message no longer stop Homebridge
 

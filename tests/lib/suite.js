@@ -310,6 +310,7 @@ module.exports = function( homebridgePackage ) {
     test( 'platform: sensor has no value until a valid one is received', async () => {
         for( const [ type, topic, characteristic, bad, good, value, extra ] of [
             [ 'smokeSensor', 'getSmokeDetected', C.SmokeDetected, 'offline', 'false', 0 ],
+            [ 'carbonMonoxideSensor', 'getCarbonMonoxideDetected', C.CarbonMonoxideDetected, 'x', 'NORMAL', 0 ],
             [ 'leakSensor', 'getLeakDetected', C.LeakDetected, '', 'true', 1 ],
             [ 'temperatureSensor', 'getCurrentTemperature', C.CurrentTemperature, 'nan', '0', 0 ],
             [ 'lockMechanism', 'getLockCurrentState', C.LockCurrentState, 'x', 'S', 1 ],
