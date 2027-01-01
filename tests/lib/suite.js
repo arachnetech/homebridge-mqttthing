@@ -114,6 +114,19 @@ module.exports = function( homebridgePackage ) {
         await until( () => published.some( ( p ) => p.topic === 'sw/set' && p.message === 'false' ), 'publish' );
     } );
 
+    test( 'connection is retried after the broker refuses it', async () => {
+        let attempts = 0;
+        broker.authenticate = ( client, username, password, done ) => {
+            if( username !== 'refused' || ++attempts > 1 ) {
+                return done( null, true );
+            }
+            done( Object.assign( new Error( 'unavailable' ), { returnCode: 3 } ), false );
+        };
+        create( { type: 'switch', name: 'refused', username: 'refused', topics: { getOn: 'refused/get' } } );
+        await until( () => subscribed.has( 'refused/get' ), 'reconnection' );
+        assert.equal( attempts, 2 );
+    } );
+
     test( 'carbon monoxide level is reported', async () => {
         const level = create( { type: 'carbonMonoxideSensor', name: 'co', topics: {
             getCarbonMonoxideDetected: 'co/detected', getCarbonMonoxideLevel: 'co/level' } } ).get( C.CarbonMonoxideLevel );

@@ -75,7 +75,7 @@
     "homebridge-lib": "^7.2.0",
     "jsonpath": "^1.2.1",
     "jwa": "^2.0.1",
-    "mqtt": "^4.3.2"
+    "mqtt": "^5.18.1"
   },
   "devDependencies": {
     "aedes": "^2.2.1",

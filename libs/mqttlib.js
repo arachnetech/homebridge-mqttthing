@@ -116,6 +116,7 @@ var mqttlib = new function() {
             protocolVersion: 4,
             clean: true,
             reconnectPeriod: 1000,
+            reconnectOnConnackError: true, // keep retrying if the broker refuses the connection (e.g. while starting up)
             connectTimeout: 30 * 1000,
             will: {
                 topic: 'WillMsg',

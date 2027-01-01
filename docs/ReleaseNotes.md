@@ -5,6 +5,11 @@
 
 # Homebridge MQTT-Thing: Release Notes
 
+### Unreleased
++ Updated MQTT library to version 5
++ When a broker connection stops responding, 'Keepalive timeout' is now logged before reconnecting
++ Passwords containing ':' now work when given in the broker URL
+
 ### Version 1.1.51
 + **Node.js 18 is no longer supported.** Supported versions are now 20.19+, 22.12+, 24.12+ and 26
 + Added support for Node.js 26 (thanks, AllMightySauron)
