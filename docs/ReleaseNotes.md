@@ -17,7 +17,7 @@
 + minTemperature/maxTemperature now only extend - never restrict - the range of accepted current temperatures, including for temperature sensors and weather stations
 + Thermostat no longer adds the non-standard Active characteristic unless setActive/getActive topics are configured
 + Fixed light color being reset on restart when adaptive lighting is enabled (thanks, dxdc)
-+ Updated dependencies to fix known vulnerabilities
++ Updated dependencies, including security fixes
 
 ### Version 1.1.50
 + Allow use with Node.js 24 (thanks, rbswift)
