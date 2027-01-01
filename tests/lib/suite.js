@@ -182,10 +182,14 @@ module.exports = function( homebridgePackage ) {
         await until( () => level.value === 12, 'level' );
     } );
 
-    test( 'accessory with history loads', () => {
+    test( 'accessory with history loads, and only then is the history library loaded', () => {
+        const isLoaded = () => Object.keys( require.cache ).some( ( file ) => file.includes( 'fakegato-history' ) );
+        create( { type: 'temperatureSensor', name: 'no history', topics: { getCurrentTemperature: 'nohistory/temp' } } );
+        assert.ok( !isLoaded(), 'history library loaded without being used' );
         const { services } = create( { type: 'temperatureSensor', name: 'history', history: true,
             topics: { getCurrentTemperature: 'history/temp' } } );
         assert.ok( services.length > 2, 'history service missing' );
+        assert.ok( isLoaded() );
     } );
 
     test( 'adaptive lighting publishes when HomeKit sets color temperature', async () => {

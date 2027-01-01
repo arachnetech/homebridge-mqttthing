@@ -10,6 +10,7 @@
 + Fixed Homebridge crashing when a topic using JSONPath receives a message which isn't valid JSON
 + Passwords in the broker URL, and private keys, are no longer written to the log when `logMqtt` is enabled
 + Replaced the JSONPath library, as the previous one depends on a package with a known vulnerability
++ Reduced memory use by around 80 MB per process when history isn't used, by only loading the history library when needed (thanks, AdamVR7)
 + When a broker connection stops responding, 'Keepalive timeout' is now logged before reconnecting
 + Passwords containing ':' now work when given in the broker URL
 
