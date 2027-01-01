@@ -5,14 +5,15 @@
 
 # Homebridge MQTT-Thing: Release Notes
 
-### Unreleased
-+ Updated MQTT library to version 5
+### Version 1.2.0
 + Fixed Homebridge crashing when a topic using JSONPath receives a message which isn't valid JSON
-+ Passwords in the broker URL, and private keys, are no longer written to the log when `logMqtt` is enabled
-+ Replaced the JSONPath library, as the previous one depends on a package with a known vulnerability
++ Passwords in the broker URL, and private keys, are no longer written to the log
++ Updated MQTT library to version 5
 + Reduced memory use by around 80 MB per process when history isn't used, by only loading the history library when needed (thanks, AdamVR7)
++ Replaced the JSONPath library, as the previous one depends on a package with a known vulnerability. Key names containing an apostrophe no longer match
 + When a broker connection stops responding, 'Keepalive timeout' is now logged before reconnecting
-+ Passwords containing ':' now work when given in the broker URL
++ Passwords containing ':' now work when given in the broker URL. Usernames containing ':' must use the `username` setting instead
++ The log now explains when invalid MQTT settings make an accessory unavailable
 
 ### Version 1.1.51
 + **Node.js 18 is no longer supported.** Supported versions are now 20.19+, 22.12+, 24.12+ and 26
