@@ -136,15 +136,12 @@ module.exports = function( homebridgePackage ) {
         await until( () => published.some( ( p ) => p.topic === 'adaptive/set' ), 'publish' );
     } );
 
-    // Known bugs with a fix waiting to be merged. Failures of 'todo' tests are reported but don't fail the run:
-    // remove the todo option when merging the fix.
-
-    for( const [ name, topic, todo ] of [
-        [ 'StatusLowBattery', 'getStatusLowBattery', 'PR #733' ],
-        [ 'StatusTampered', 'getStatusTampered', 'PR #733' ],
-        [ 'StatusFault', 'getStatusFault', 'PR #740' ]
+    for( const [ name, topic ] of [
+        [ 'StatusLowBattery', 'getStatusLowBattery' ],
+        [ 'StatusTampered', 'getStatusTampered' ],
+        [ 'StatusFault', 'getStatusFault' ]
     ] ) {
-        test( `${name} is pushed to HomeKit`, { todo }, async () => {
+        test( `${name} is pushed to HomeKit`, async () => {
             const status = create( { type: 'contactSensor', name, topics: {
                 getContactSensorState: `${name}/state`, [ topic ]: `${name}/status` } } ).get( C[ name ] );
             await send( `${name}/status`, 'true' );
@@ -152,7 +149,7 @@ module.exports = function( homebridgePackage ) {
         } );
     }
 
-    test( 'thermostat range limits target but not current temperature', { todo: 'PR #738' }, async () => {
+    test( 'thermostat range limits target but not current temperature', async () => {
         const thermostat = create( { type: 'thermostat', name: 'boiler', minTemperature: 30, maxTemperature: 60, topics: {
             getCurrentTemperature: 'boiler/current', setTargetTemperature: 'boiler/target' } } );
         const target = thermostat.get( C.TargetTemperature );
@@ -163,7 +160,7 @@ module.exports = function( homebridgePackage ) {
         await until( () => thermostat.get( C.CurrentTemperature ).value === 20, 'current temperature' );
     } );
 
-    test( 'adaptive lighting does not change color at startup', { todo: 'PR #731' }, async () => {
+    test( 'adaptive lighting does not change color at startup', async () => {
         create( { type: 'lightbulb', name: 'startup', adaptiveLighting: true,
             topics: { setHSV: 'startup/set', getHSV: 'startup/get' } } );
         await until( () => subscribed.has( 'startup/get' ), 'subscription' );
