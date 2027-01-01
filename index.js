@@ -1609,15 +1609,24 @@ function makeThing( log, accessoryConfig, api ) {
             }
 
             // Characteristic.CurrentTemperature
+            // The configured min/max temperature range restricts the target/threshold temperatures
+            // that can be set from Homekit, but the current temperature may legitimately lie
+            // outside that range (e.g. a boiler that is switched off), so the configured range is
+            // only ever allowed to widen - never restrict - the accepted value range
             function characteristic_CurrentTemperature( service ) {
                 floatCharacteristic( service, 'currentTemperature', Characteristic.CurrentTemperature,
                     null, config.topics.getCurrentTemperature, 0 );
 
-                // configured temperature ranges
-                if( !tempRange( service, Characteristic.CurrentTemperature ) ) {
-                    // or (old behaviour) allow negative temperatures (down to -100)
-                    let characteristic = service.getCharacteristic( Characteristic.CurrentTemperature );
-                    characteristic.props.minValue = -100;
+                let characteristic = service.getCharacteristic( Characteristic.CurrentTemperature );
+
+                // (old behaviour) allow negative temperatures (down to -100)
+                characteristic.props.minValue = isSet( characteristic.props.minValue )
+                    ? Math.min( characteristic.props.minValue, -100 ) : -100;
+                if( config.minTemperature !== undefined && config.minTemperature < characteristic.props.minValue ) {
+                    characteristic.props.minValue = config.minTemperature;
+                }
+                if( config.maxTemperature !== undefined && ( !isSet( characteristic.props.maxValue ) || config.maxTemperature > characteristic.props.maxValue ) ) {
+                    characteristic.props.maxValue = config.maxTemperature;
                 }
             }
 
@@ -1652,19 +1661,19 @@ function makeThing( log, accessoryConfig, api ) {
 
             // Characteristic.TargetTemperature
             function characteristic_TargetTemperature( service ) {
+                // custom min/max (applied first so the initial value is clamped to the configured range)
+                tempRange( service, Characteristic.TargetTemperature );
+
                 floatCharacteristic( service, 'targetTemperature', Characteristic.TargetTemperature,
                     config.topics.setTargetTemperature, config.topics.getTargetTemperature, 10 );
-
-                // custom min/max
-                tempRange( service, Characteristic.TargetTemperature );
             }
 
             // Characteristic.CoolingThresholdTemperature
             function characteristic_CoolingThresholdTemperature( service ) {
+                tempRange( service, Characteristic.CoolingThresholdTemperature );
+
                 floatCharacteristic( service, 'coolingThresholdTemperature', Characteristic.CoolingThresholdTemperature,
                     config.topics.setCoolingThresholdTemperature, config.topics.getCoolingThresholdTemperature, 25 );
-
-                tempRange( service, Characteristic.CoolingThresholdTemperature );
             }
 
             // Characteristic.RelativeHumidityDehumidifierThreshold
@@ -1674,10 +1683,10 @@ function makeThing( log, accessoryConfig, api ) {
 
             // Characteristic.HeatingThresholdTemperature
             function characteristic_HeatingThresholdTemperature( service ) {
+                tempRange( service, Characteristic.HeatingThresholdTemperature );
+
                 floatCharacteristic( service, 'heatingThresholdTemperature', Characteristic.HeatingThresholdTemperature,
                     config.topics.setHeatingThresholdTemperature, config.topics.getHeatingThresholdTemperature, 20 );
-
-                tempRange( service, Characteristic.HeatingThresholdTemperature );
             }
 
             // Characteristic.CurrentRelativeHumidity
@@ -3331,7 +3340,10 @@ function makeThing( log, accessoryConfig, api ) {
                 addSensorOptionalCharacteristics( service );
             } else if( configType == 'thermostat' ) {
                 service = new Service.Thermostat( name, subtype );
-                characteristic_Active( service );
+                // Active is not part of the Thermostat service, so only add it when configured
+                if( config.topics.setActive || config.topics.getActive ) {
+                    characteristic_Active( service );
+                }
                 characteristic_CurrentHeatingCoolingState( service );
                 characteristic_TargetHeatingCoolingState( service );
                 characteristic_CurrentTemperature( service );

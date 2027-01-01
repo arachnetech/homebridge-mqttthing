@@ -495,7 +495,7 @@ Swing mode state may be **DISABLED** or **ENABLED**. To use different values, sp
 
 Temperature display units can be **CELSIUS** or **FAHRENHEIT**. To use different values, specify an array of strings in `temperatureDisplayUnitsValues`.
 
-`minTemperature` and `maxTemperature` may optionally be used to change the minimum and maximum heating and cooling target and temperatures that can be set from Homekit (and also affect current temperature range).
+`minTemperature` and `maxTemperature` may optionally be used to change the minimum and maximum heating and cooling target and threshold temperatures that can be set from Homekit. They do not restrict the reported current temperature, which may legitimately fall outside this range (for example when the heater/cooler is off).
 
 Configure `restrictHeaterCoolerState` to an array of integers to restrict the target heating/cooling states made available by Homekit, where 0 represents AUTO, 1 HEAT and 2 COOL, for example:
 
@@ -1168,7 +1168,7 @@ Current temperature is specified in degrees Celsius, to a maximum of 1dp.
 }
 ```
 
-`minTemperature` and `maxTemperature` may optionally be used to change the minimum and maximum temperature allowed by Homekit from its default range of 0-100 C. If neither option is specified, mqttthing lowers the minimum temperature to -100 C (for compatibility with earlier versions of mqttthing).
+`minTemperature` and `maxTemperature` may optionally be used to extend the range of temperatures accepted by Homekit beyond its default range (for example a `maxTemperature` of 150 for a sensor that reports up to 150 C). They do not restrict readings: mqttthing always allows temperatures down to at least -100 C (for compatibility with earlier versions of mqttthing) and a reported current temperature outside the configured range is still accepted.
 
 
 ## Thermostat
@@ -1177,7 +1177,7 @@ Current heating/cooling state can be **OFF**, **HEAT** or **COOL**. Target heati
 
 Temperature display units can be **CELSIUS** or **FAHRENHEIT**. To use different values, specify an array of strings in `temperatureDisplayUnitsValues`.
 
-`minTemperature` and `maxTemperature` may optionally be used to change the minimum and maximum target temperatures that can be set from Homekit (defaulting to 10 and 38 respectively).
+`minTemperature` and `maxTemperature` may optionally be used to change the minimum and maximum target temperatures that can be set from Homekit (defaulting to 10 and 38 respectively). They do not restrict the reported current temperature, which may legitimately fall outside this range (for example a boiler that is switched off).
 
 Configure `restrictHeatingCoolingState` to an array of integers to restrict the target heating/cooling states made available by Homekit, where 0 represents OFF, 1 HEAT, 2 COOL and 3 AUTO, for example:
 
