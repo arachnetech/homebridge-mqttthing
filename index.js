@@ -1549,7 +1549,9 @@ function makeThing( log, accessoryConfig, api ) {
 
             // Characteristic.StatusFault
             function characteristic_StatusFault( service ) {
-                booleanCharacteristic( service, 'statusFault', Characteristic.StatusFault, null, config.topics.getStatusFault );
+                booleanCharacteristic( service, 'statusFault', Characteristic.StatusFault, null, config.topics.getStatusFault, false, function( val ) {
+                    return val ? Characteristic.StatusFault.GENERAL_FAULT : Characteristic.StatusFault.NO_FAULT;
+                } );
             }
 
             // Characteristic.StatusTampered
