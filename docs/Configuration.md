@@ -1,6 +1,5 @@
 [![npm](https://badgen.net/npm/v/homebridge-mqttthing/latest)](https://www.npmjs.com/package/homebridge-mqttthing)
 [![npm](https://badgen.net/npm/dt/homebridge-mqttthing)](https://www.npmjs.com/package/homebridge-mqttthing)
-[![Discord](https://img.shields.io/discord/432663330281226270?color=728ED5&logo=discord&label=discord)](https://discord.gg/MTpeMC)
 
 # Homebridge MQTT-Thing: Configuration
 
@@ -293,7 +292,7 @@ Sonoff-sv-temperature: 19
 
 Following recent advice from Homebridge, MQTT-Thing attempts to validate that properties are only set to values of the correct types. Attempting to set a value to the wrong type or outside valid ranges will result in it being rejected with an error like "Ignoring invalid values [x] for <property> - not an integer".
 
-You may also see validation messages like "Unable to validate x, format [y]" which indicate gaps in the validation logic. Please report these through Github issues or on the Discord channel.
+You may also see validation messages like "Unable to validate x, format [y]" which indicate gaps in the validation logic. Please report these through [GitHub issues](https://github.com/arachnetech/homebridge-mqttthing/issues).
 
 If validation causes issues for your configuration, it can be disabled for an accessory by setting set `validate` configuration setting to `false`.
 
