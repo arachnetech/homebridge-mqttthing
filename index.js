@@ -42,7 +42,7 @@ function makeThing( log, accessoryConfig, api ) {
     try {
         mqttlib.init( ctx );
     } catch( ex ) {
-        log.error( 'MQTT initialisation failed: ' + ex );
+        log.error( 'MQTT initialisation failed: ' + ex + ' - this accessory is unavailable until its MQTT settings are corrected' );
         return { getServices: () => [] };
     }
 

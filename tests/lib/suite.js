@@ -12,6 +12,7 @@ const { pathToFileURL } = require( 'node:url' );
 const { setTimeout: sleep } = require( 'node:timers/promises' );
 
 const root = path.resolve( __dirname, '../..' );
+const mqttlib = require( '../../libs/mqttlib' );
 const schema = require( '../../config.schema.json' ).schema.properties;
 
 module.exports = function( homebridgePackage ) {
@@ -112,6 +113,66 @@ module.exports = function( homebridgePackage ) {
         await until( () => on.value === true, 'switch to turn on' );
         await on.handleSetRequest( false );
         await until( () => published.some( ( p ) => p.topic === 'sw/set' && p.message === 'false' ), 'publish' );
+    } );
+
+    test( 'connection is retried after the broker refuses it', async () => {
+        let attempts = 0;
+        broker.authenticate = ( client, username, password, done ) => {
+            if( username !== 'refused' || ++attempts > 1 ) {
+                return done( null, true );
+            }
+            done( Object.assign( new Error( 'unavailable' ), { returnCode: 3 } ), false );
+        };
+        create( { type: 'switch', name: 'refused', username: 'refused', topics: { getOn: 'refused/get' } } );
+        await until( () => subscribed.has( 'refused/get' ), 'reconnection' );
+        assert.equal( attempts, 2 );
+    } );
+
+    test( 'JSONPath topics extract values, and bad messages are ignored', async () => {
+        const values = {};
+        const queries = {
+            plain: '$.ENERGY.Power', zero: '$.zero', index: '$.list[1].v', last: '$.list[-1:].v', recursive: '$..Deep',
+            filter: '$.list[?(@.n.length==1)].v', keys: '$.ENERGY["Missing","Power"]', quoted: '$["with-dash"]'
+        };
+        const ctx = { log: ( m ) => messages.push( m ), config: { name: 'jsonpath', url } };
+        const client = mqttlib.init( ctx );
+        for( const [ name, query ] of Object.entries( queries ) ) {
+            mqttlib.subscribe( ctx, `json/state${query}`, name, ( topic, value ) => {
+                values[ name ] = value;
+            } );
+        }
+        await until( () => subscribed.has( 'json/state' ), 'subscription' );
+        for( const bad of [ 'not json', '', '{"half":', 'null' ] ) {
+            await send( 'json/state', bad );
+        }
+        await send( 'json/state', JSON.stringify( { zero: 0, 'with-dash': 7, ENERGY: { Power: 12, Deep: 3 },
+            list: [ { v: 1 }, { v: 2, n: 'x' }, { v: 9 } ] } ) );
+        await until( () => values.plain === 12, 'value' );
+        client.end( true );
+        assert.deepEqual( values, { plain: 12, zero: 0, index: 2, last: 9, recursive: 3, filter: 2, keys: 12, quoted: 7 } );
+    } );
+
+    test( 'invalid port only disables its own accessory', () => {
+        assert.deepEqual( create( { type: 'switch', name: 'badport', url: 'mqtt://localhost:99999', topics: {} } ).services, [] );
+        assert.ok( messages.some( ( m ) => /^badport: MQTT initialisation failed: .*99999.*until its MQTT settings are corrected/.test( m ) ) );
+    } );
+
+    test( 'secrets are not logged', () => {
+        const logged = [];
+        for( const brokerUrl of [ 'mqtt://user:s3cret@127.0.0.1:1', 'user:s3cret@127.0.0.1:1',
+            'ws://127.0.0.1:1/mqtt?token=s3cret' ] ) {
+            mqttlib.init( { log: ( m ) => logged.push( m ), config: { name: 'secrets', url: brokerUrl, logMqtt: true, password: 's3cret',
+                mqttOptions: { key: 's3cret', passphrase: 's3cret' } } } ).end( true );
+        }
+        assert.equal( logged.filter( ( m ) => m.startsWith( 'MQTT URL: ' ) ).length, 3 );
+        assert.deepEqual( logged.filter( ( m ) => m.includes( 's3cret' ) ), [] );
+
+        // invalid URLs, which some versions of Node.js reject with an error containing the URL
+        for( const password of [ 's3cret/', 's3cret:/@s3cret', 's3cret?', 's3cret#' ] ) {
+            create( { type: 'switch', name: 'badurl', url: `mqtt://user:${password}@127.0.0.1:1`, logMqtt: true, topics: {} } );
+        }
+        assert.ok( messages.some( ( m ) => m.startsWith( 'badurl: MQTT URL: ' ) ) );
+        assert.deepEqual( messages.filter( ( m ) => m.includes( 's3cret' ) ), [] );
     } );
 
     test( 'carbon monoxide level is reported', async () => {
