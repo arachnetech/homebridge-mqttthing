@@ -10,13 +10,13 @@ var os = require( "os" );
 var packagedef = require( './package.json' );
 var homebridgeLib = require( 'homebridge-lib' );
 const { EveHomeKitTypes } = require( 'homebridge-lib/EveHomeKitTypes' );
-var fakegatoHistory = require( 'fakegato-history' );
 var fs = require( "fs" );
 var path = require( "path" );
 var mqttlib = require( './libs/mqttlib' );
 const EventEmitter = require( 'events' );
 
-var Service, Characteristic, Eve, HistoryService;
+var Service, Characteristic, Eve;
+var HistoryService; // only loaded if history is used
 var homebridgePath;
 
 function makeThing( log, accessoryConfig, api ) {
@@ -128,6 +128,11 @@ function makeThing( log, accessoryConfig, api ) {
                 if( !config.historyOptions.hasOwnProperty( 'noAutoRepeat' ) ) {
                     config.historyOptions.noAutoRepeat = ( config.historyOptions.autoRepeat === false );
                 }
+            }
+
+            // only load fakegato-history when needed, as it uses a lot of memory (around 80 MB)
+            if( config.history && !HistoryService ) {
+                HistoryService = require( 'fakegato-history' )( api );
             }
 
             // History persistence path
@@ -3654,7 +3659,6 @@ module.exports = function( homebridge ) {
     Service = homebridge.hap.Service;
     Characteristic = homebridge.hap.Characteristic;
     Eve = new EveHomeKitTypes( homebridge );
-    HistoryService = fakegatoHistory( homebridge );
     homebridgePath = homebridge.user.storagePath();
 
     homebridge.registerAccessory( "homebridge-mqttthing", "mqttthing", makeThing );
