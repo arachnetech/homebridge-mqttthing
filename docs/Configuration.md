@@ -70,7 +70,7 @@ These settings of the platform are used by all accessories which don't have thei
 
 Accessories can also still be configured separately in the `accessories` section of `config.json`, as in version 1. The settings form in the Homebridge UI doesn't show those, so they must be edited in the JSON editor.
 
-**Saving the settings form in the Homebridge UI removes settings which the form doesn't know, from all accessories in the list.** This includes topics with an [apply function](#apply-functions), and the `services` of [grouped accessories](#grouped-accessories). If you use any of these, only edit the configuration in the JSON editor. (This was already the case in version 1.)
+The settings page in the Homebridge UI only changes what you edit. Settings which its form doesn't show, such as [apply functions](#apply-functions) and the `services` of [grouped accessories](#grouped-accessories), are kept. Use 'Edit as JSON' to see and change them. When an accessory is renamed on this page, its `uuid_base` is set to the old name, so that it keeps its room and automations in HomeKit.
 
 ### Differences from separate accessories
 
@@ -90,7 +90,7 @@ Accessories keep their room, name and automations in HomeKit if they stay on the
 3. If the accessories use a child bridge, move their `_bridge` setting to the platform without changing it. Accessories on different child bridges need a platform each, with the `_bridge` setting of that child bridge.
 4. Save everything in one go, and then restart Homebridge. If Homebridge is restarted while an accessory is missing from the configuration, HomeKit forgets its room and automations.
 
-To change the name of an accessory later without losing its room and automations, add `"uuid_base"` with its old name as the value.
+To change the name of an accessory in `config.json` without losing its room and automations, add `"uuid_base"` with its old name as the value. The settings page does this by itself.
 
 ## Common Settings
 

@@ -4,7 +4,7 @@
   "description": "Homebridge plugin supporting various services over MQTT",
   "main": "index.js",
   "scripts": {
-    "test": "node --test --test-force-exit tests/homebridge1.test.js tests/homebridge2.test.js",
+    "test": "node --test --test-force-exit tests/settings.test.js tests/homebridge1.test.js tests/homebridge2.test.js",
     "start": "homebridge -P . -U test"
   },
   "engines": {

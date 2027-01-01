@@ -2,6 +2,7 @@
     "pluginAlias": "mqttthing",
     "pluginType": "platform",
     "singular": false,
+    "customUi": true,
     "schema": {
         "type": "object",
         "required": [
@@ -1393,7 +1394,8 @@
                         "confirmationIndicateOffline": {
                             "type": "boolean",
                             "title": "Confirmation Indicate Offline",
-                            "description": "Indicate offline ('No Response') when confirmation message not received"
+                            "description": "Indicate offline ('No Response') when confirmation message not received",
+                            "default": true
                         },
                         "integerValue": {
                             "type": "boolean",
