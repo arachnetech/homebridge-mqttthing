@@ -213,15 +213,42 @@ var mqttlib = new function() {
             let handlers = mqttDispatch[topic];
             if (handlers) {
                 for( let i = 0; i < handlers.length; i++ ) {
-                    handlers[ i ]( topic, message );
+                    try {
+                        handlers[ i ]( topic, message );
+                    } catch( ex ) {
+                        // don't let a bad message (or an error in a codec) stop Homebridge
+                        log( `Error while processing a message on topic [${topic}]: ${ex}` );
+                    }
                 }
             } else {
                 log('Warning: No MQTT dispatch handler for topic [' + topic + ']');
             }
         });
 
+        // remember when the connection was lost
+        ctx.disconnectedAt = Date.now();
+        mqttClient.on( 'connect', () => {
+            ctx.disconnectedAt = null;
+        } );
+        mqttClient.on( 'close', () => {
+            ctx.disconnectedAt = ctx.disconnectedAt || Date.now();
+        } );
+
         ctx.mqttClient = mqttClient;
         return mqttClient;
+    };
+
+    //! Is there a connection to the broker?
+    this.isConnected = function( ctx ) {
+        return Boolean( ctx.mqttClient && ctx.mqttClient.connected );
+    };
+
+    // Values are considered to be out of date after this time without a connection
+    const connectionLostAfterms = 60 * 1000;
+
+    //! Has there been no connection for so long that the last known values can't be trusted?
+    this.isConnectionLost = function( ctx ) {
+        return !ctx.mqttClient || ( Boolean( ctx.disconnectedAt ) && Date.now() - ctx.disconnectedAt > connectionLostAfterms );
     };
 
     function getApplyState( ctx, property ) {
@@ -251,6 +278,9 @@ var mqttlib = new function() {
     this.subscribe = function( ctx, topic, property, handler ) {
         let rawHandler = handler;
         let { mqttDispatch, log, mqttClient, codec, propDispatch, config } = ctx;
+        if( ctx.disabled ) {
+            return; // MQTT settings are invalid, which has been logged already
+        }
         if( ! mqttClient ) {
             log( 'ERROR: Call mqttlib.init() before mqttlib.subscribe()' );
             return;
@@ -277,7 +307,16 @@ var mqttlib = new function() {
             topic = extendedTopic.topic;
             if (extendedTopic.hasOwnProperty('apply')) {
                 let previous = handler;
-                let applyFn = Function( "message", "state", extendedTopic['apply'] ); //eslint-disable-line
+                let applyFn;
+                try {
+                    applyFn = Function( "message", "state", extendedTopic['apply'] ); //eslint-disable-line
+                } catch( ex ) {
+                    if( !ctx.strict ) {
+                        throw ex;
+                    }
+                    log.error( `Ignoring topic [${topic}], as its apply function is invalid: ${ex}` );
+                    return;
+                }
                 handler = function (intopic, message) {
                     let decoded;
                     try {
@@ -364,6 +403,9 @@ var mqttlib = new function() {
     // Publish
     this.publish = function( ctx, topic, property, message ) {
         let { log, mqttClient, codec } = ctx;
+        if( ctx.disabled ) {
+            return;
+        }
         if( ! mqttClient ) {
             log( 'ERROR: Call mqttlib.init() before mqttlib.publish()' );
             return;
@@ -380,12 +422,13 @@ var mqttlib = new function() {
             extendedTopic = topic;
             topic = extendedTopic.topic;
             if (extendedTopic.hasOwnProperty('apply')) {
-                var applyFn = Function( "message", "state", extendedTopic['apply'] ); //eslint-disable-line
                 try {
+                    let applyFn = Function( "message", "state", extendedTopic['apply'] ); //eslint-disable-line
                     message = applyFn( message, getApplyState( ctx, property ) );
                 } catch( ex ) {
                     log( 'Encode function apply( message ) { ' + extendedTopic.apply + ' } failed for topic ' + topic + ' with message ' + message + ' - ' + ex );
                     message = null; // stop publish
+                    ctx.publishFailed = true;
                 }
                 if( message === null || message === undefined ) {
                     return;
@@ -401,7 +444,16 @@ var mqttlib = new function() {
         let codecEncode = getCodecFunction( codec, property, 'encode' );
         if( codecEncode ) {
             // send through codec's encode function
-            let encoded = codecEncode( message, { topic, property, extendedTopic }, publishImpl );
+            let encoded;
+            try {
+                encoded = codecEncode( message, { topic, property, extendedTopic }, publishImpl );
+            } catch( ex ) {
+                if( !ctx.strict ) {
+                    throw ex;
+                }
+                log.error( `Codec failed to encode a message for topic [${topic}]: ${ex}` );
+                ctx.publishFailed = true;
+            }
             if( encoded !== undefined ) {
                 publishImpl( encoded );
             }

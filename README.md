@@ -15,6 +15,8 @@ MQTT-Thing allows a wide range of Homekit accessory types to be integrated using
 
 ## Compatibility with previous versions
 
+**From version 2.0, accessories can be configured in a platform.** Existing configurations keep working, but can no longer be edited in the settings form of the Homebridge UI until they are [moved to the platform](docs/Configuration.md#moving-accessories-to-the-platform).
+
 **From version 1.1.51, MQTT-Thing requires Node.js 20.19+, 22.12+, 24.12+ or 26.**
 
 **From version 1.1.x, raw JavaScript values for Boolean properties are passed to MQTT apply functions.** This may change published message formats, e.g. when apply functions are used to build JSON strings.

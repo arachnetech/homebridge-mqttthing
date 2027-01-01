@@ -13,13 +13,16 @@ const { EveHomeKitTypes } = require( 'homebridge-lib/EveHomeKitTypes' );
 var fs = require( "fs" );
 var path = require( "path" );
 var mqttlib = require( './libs/mqttlib' );
+var makePlatform = require( './libs/platform' );
 const EventEmitter = require( 'events' );
 
 var Service, Characteristic, Eve;
 var HistoryService; // only loaded if history is used
 var homebridgePath;
 
-function makeThing( log, accessoryConfig, api ) {
+//! Create an accessory. In strict mode (used by the platform), values which aren't known and commands which can't be
+//! sent are reported to HomeKit as errors, and an accessory with invalid MQTT settings is kept rather than removed.
+function makeThing( log, accessoryConfig, api, strict = false ) {
 
     // Create accessory information service
     function makeAccessoryInformationService() {
@@ -38,12 +41,16 @@ function makeThing( log, accessoryConfig, api ) {
     //
 
     // Initialize MQTT client
-    let ctx = { log, config: accessoryConfig, homebridgePath };
+    let ctx = { log, config: accessoryConfig, homebridgePath, strict };
     try {
         mqttlib.init( ctx );
     } catch( ex ) {
         log.error( 'MQTT initialisation failed: ' + ex + ' - this accessory is unavailable until its MQTT settings are corrected' );
-        return { getServices: () => [] };
+        if( !strict ) {
+            return { getServices: () => [] };
+        }
+        // keep the accessory without a connection, so that it doesn't lose its HomeKit room and automations
+        ctx.disabled = true;
     }
 
     // MQTT Subscribe
@@ -283,8 +290,36 @@ function makeThing( log, accessoryConfig, api ) {
                 return state.online === false;
             }
 
-            function handleGetStateCallback( callback, value ) {
-                if( isOffline() ) {
+            // Strict mode: properties for which no valid value has been received (or set) yet
+            const unknownProperties = new Set();
+
+            // Strict mode: sensors which can't know their state without a topic
+            const needsTopic = [
+                Characteristic.LeakDetected, Characteristic.SmokeDetected, Characteristic.CarbonMonoxideDetected,
+                Characteristic.CarbonDioxideDetected, Characteristic.ContactSensorState, Characteristic.MotionDetected,
+                Characteristic.OccupancyDetected, Characteristic.CurrentDoorState, Characteristic.SecuritySystemCurrentState
+            ];
+
+            //! Strict mode: don't report properties to HomeKit until setKnown() is called for them
+            function setUnknown( ...properties ) {
+                if( strict ) {
+                    properties.forEach( ( property ) => unknownProperties.add( property ) );
+                }
+            }
+
+            //! A valid value was received or set. Returns true if any of the properties was unknown before.
+            function setKnown( ...properties ) {
+                return properties.filter( ( property ) => unknownProperties.delete( property ) ).length > 0;
+            }
+
+            function communicationError() {
+                return new api.hap.HapStatusError( api.hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE );
+            }
+
+            function handleGetStateCallback( callback, value, ...properties ) {
+                if( strict && ( properties.some( ( property ) => unknownProperties.has( property ) ) || mqttlib.isConnectionLost( ctx ) ) ) {
+                    callback( communicationError() );
+                } else if( isOffline() ) {
                     callback( 'offline' );
                 } else {
                     callback( null, value );
@@ -356,10 +391,64 @@ function makeThing( log, accessoryConfig, api ) {
                 return service.getCharacteristic( characteristic );
             }
 
-            function setCharacteristic( charac, value ) {
+            //! Set a characteristic to a value from the plugin. If wasUnknown, HomeKit is notified even if the value is unchanged.
+            function setCharacteristic( charac, value, wasUnknown ) {
                 if( isValid( charac, value ) ) {
                     charac.setValue( value, undefined, c_mySetContext );
+                    if( wasUnknown ) {
+                        charac.sendEventNotification( value );
+                    }
                 }
+            }
+
+            // Properties which are received together in a single message, and their characteristics
+            const combinedCharacteristics = {
+                on: Characteristic.On, hue: Characteristic.Hue, sat: Characteristic.Saturation, bri: Characteristic.Brightness,
+                brightness: Characteristic.Brightness, rotationSpeed: Characteristic.RotationSpeed
+            };
+
+            //! Valid values were received together. Notify HomeKit of any which were unknown before.
+            function setCombinedKnown( service, properties ) {
+                for( let property of properties.filter( ( property ) => unknownProperties.has( property ) ) ) {
+                    let charac = service.getCharacteristic( combinedCharacteristics[ property ] );
+                    if( isValid( charac, state[ property ] ) ) {
+                        setKnown( property );
+                        charac.sendEventNotification( state[ property ] );
+                    }
+                }
+            }
+
+            //! Handle a characteristic being set, by HomeKit or by the plugin itself (see c_mySetContext).
+            function onSetCharacteristic( charac, property, handler ) {
+                charac.on( 'set', function( value, callback, context, connection ) {
+                    if( !strict || context === c_mySetContext ) {
+                        handler( value, callback, context );
+                        return;
+                    }
+                    // only requests from HomeKit have a connection, and they must not be sent later
+                    if( connection && !mqttlib.isConnected( ctx ) ) {
+                        callback( communicationError() );
+                        return;
+                    }
+                    ctx.publishFailed = false;
+                    handler( value, () => {
+                        if( ctx.publishFailed ) {
+                            callback( communicationError() );
+                        } else {
+                            setKnown( property );
+                            callback();
+                        }
+                    }, context );
+                } );
+            }
+
+            //! Received a number which can't be used?
+            function isBadNumber( charac, value, message ) {
+                if( strict && Number.isNaN( value ) ) {
+                    log( `Ignoring invalid value [${message}] for ${charac.displayName} - not a number` );
+                    return true;
+                }
+                return false;
             }
 
             function booleanCharacteristic( service, property, characteristic, setTopic, getTopic, initialValue, mapValueFunc, turnOffAfterms, resetStateAfterms, enableConfirmation ) {
@@ -372,14 +461,17 @@ function makeThing( log, accessoryConfig, api ) {
 
                 // default state
                 state[ property ] = ( initialValue ? true : false );
+                if( getTopic || ( !setTopic && needsTopic.includes( characteristic ) ) ) {
+                    setUnknown( property );
+                }
 
                 // set up characteristic
                 var charac = getOrAddCharacteristic( service, characteristic );
                 charac.on( 'get', function( callback ) {
-                    handleGetStateCallback( callback, mapValueForHomebridge( state[ property ], mapValueFunc ) );
+                    handleGetStateCallback( callback, mapValueForHomebridge( state[ property ], mapValueFunc ), property );
                 } );
                 if( setTopic ) {
-                    charac.on( 'set', function( value, callback, context ) {
+                    onSetCharacteristic( charac, property, function( value, callback, context ) {
                         if( context !== c_mySetContext ) {
                             state[ property ] = value;
                             publish( getOnOffPubValue( value ) );
@@ -418,9 +510,10 @@ function makeThing( log, accessoryConfig, api ) {
                             return;
                         }
                         // if it changed, set characteristic
-                        if( state[ property ] != newState ) {
+                        let wasUnknown = setKnown( property );
+                        if( state[ property ] != newState || wasUnknown ) {
                             state[ property ] = newState;
-                            setCharacteristic( charac, mapValueForHomebridge( newState, mapValueFunc ) );
+                            setCharacteristic( charac, mapValueForHomebridge( newState, mapValueFunc ), wasUnknown );
                         }
                         // optionally reset state to OFF after a timeout
                         if( newState && resetStateAfterms ) {
@@ -465,6 +558,9 @@ function makeThing( log, accessoryConfig, api ) {
 
                 // default state
                 state[ property ] = initialValue || 0;
+                if( getTopic ) {
+                    setUnknown( property );
+                }
 
                 // set up characteristic
                 var charac = getOrAddCharacteristic( service, characteristic );
@@ -479,7 +575,7 @@ function makeThing( log, accessoryConfig, api ) {
 
                 // get/set
                 charac.on( 'get', function( callback ) {
-                    handleGetStateCallback( callback, state[ property ] );
+                    handleGetStateCallback( callback, state[ property ], property );
                 } );
 
                 let onSet = function( value, context ) {
@@ -495,7 +591,7 @@ function makeThing( log, accessoryConfig, api ) {
                 };
 
                 if( setTopic || ( options && options.onSet ) ) {
-                    charac.on( 'set', function( value, callback, context ) {
+                    onSetCharacteristic( charac, property, function( value, callback, context ) {
                         onSet( value, context );
                         callback();
                     } );
@@ -508,13 +604,17 @@ function makeThing( log, accessoryConfig, api ) {
                 if( getTopic ) {
                     mqttSubscribe( getTopic, property, function( topic, message ) {
                         var newState = parseInt( message );
-                        if( state[ property ] != newState ) {
-                            if( options && options.onMqtt ) {
+                        if( isBadNumber( charac, newState, message ) ) {
+                            return;
+                        }
+                        let wasUnknown = setKnown( property );
+                        if( state[ property ] != newState || wasUnknown ) {
+                            if( state[ property ] != newState && options && options.onMqtt ) {
                                 options.onMqtt( newState );
                             }
                             // update state and characteristic
                             state[ property ] = newState;
-                            setCharacteristic( charac, newState );
+                            setCharacteristic( charac, newState, wasUnknown );
                         }
                     } );
                 }
@@ -535,11 +635,11 @@ function makeThing( log, accessoryConfig, api ) {
                     if( !isValid( charac, valReturned ) ) {
                         valReturned = defaultValue;
                     }
-                    handleGetStateCallback( callback, valReturned );
+                    handleGetStateCallback( callback, valReturned, property );
                 } );
 
                 if( characteristicChanged ) {
-                    charac.on( 'set', function( value, callback, context ) {
+                    onSetCharacteristic( charac, property, function( value, callback, context ) {
                         if( context !== c_mySetContext ) {
                             state[ property ] = value;
                             characteristicChanged();
@@ -596,6 +696,8 @@ function makeThing( log, accessoryConfig, api ) {
                 } );
 
                 if( config.topics.getHSV ) {
+                    let received = config.topics.setOn ? [ 'hue', 'sat', 'bri' ] : [ 'on', 'hue', 'sat', 'bri' ];
+                    setUnknown( ...received );
                     mqttSubscribe( config.topics.getHSV, 'HSV', function( topic, message ) {
                         var comps = ( '' + message ).split( ',' );
                         if( comps.length == 3 ) {
@@ -634,6 +736,8 @@ function makeThing( log, accessoryConfig, api ) {
                                 //log( 'bri ' + bri );
                                 setCharacteristic( service.getCharacteristic( Characteristic.Brightness ), bri );
                             }
+
+                            setCombinedKnown( service, received );
                         }
                     } );
                 }
@@ -1031,7 +1135,10 @@ function makeThing( log, accessoryConfig, api ) {
                     }
                 }
 
+                let received = config.topics.setOn ? [ 'hue', 'sat', 'bri' ] : [ 'on', 'hue', 'sat', 'bri' ];
+
                 if( getTopic ) {
+                    setUnknown( ...received );
                     mqttSubscribe( getTopic, property, function( topic, message ) {
                         var ok = false;
                         var red, green, blue, white, warmWhite, coldWhite;
@@ -1094,6 +1201,7 @@ function makeThing( log, accessoryConfig, api ) {
                             } else {
                                 updateColour( red, green, blue, 0 );
                             }
+                            setCombinedKnown( service, received );
                         }
                     } );
                 }
@@ -1150,6 +1258,7 @@ function makeThing( log, accessoryConfig, api ) {
                 } );
 
                 if( config.topics.getWhite ) {
+                    setUnknown( 'on', 'bri' );
                     mqttSubscribe( config.topics.getWhite, 'white', function( topic, message ) {
                         var ok = false;
                         var white;
@@ -1181,6 +1290,10 @@ function makeThing( log, accessoryConfig, api ) {
                             if( bri != state.bri ) {
                                 state.bri = bri;
                                 setCharacteristic( service.getCharacteristic( Characteristic.Brightness ), bri );
+                            }
+
+                            if( !Number.isNaN( white ) ) {
+                                setCombinedKnown( service, [ 'on', 'bri' ] );
                             }
                         }
                     } );
@@ -1217,13 +1330,16 @@ function makeThing( log, accessoryConfig, api ) {
 
                 // default state
                 state[ property ] = initialValue;
+                if( getTopic ) {
+                    setUnknown( property );
+                }
 
                 // get/set
                 charac.on( 'get', function( callback ) {
-                    handleGetStateCallback( callback, state[ property ] );
+                    handleGetStateCallback( callback, state[ property ], property );
                 } );
                 if( setTopic ) {
-                    charac.on( 'set', function( value, callback, context ) {
+                    onSetCharacteristic( charac, property, function( value, callback, context ) {
                         if( context !== c_mySetContext ) {
                             state[ property ] = value;
                             mqttPublish( setTopic, property, value );
@@ -1239,9 +1355,13 @@ function makeThing( log, accessoryConfig, api ) {
                 if( getTopic ) {
                     mqttSubscribe( getTopic, property, function( topic, message ) {
                         var newState = parseFloat( message );
-                        if( state[ property ] != newState ) {
+                        if( isBadNumber( charac, newState, message ) ) {
+                            return;
+                        }
+                        let wasUnknown = setKnown( property );
+                        if( state[ property ] != newState || wasUnknown ) {
                             state[ property ] = newState;
-                            setCharacteristic( charac, newState );
+                            setCharacteristic( charac, newState, wasUnknown );
                         }
                     } );
                 }
@@ -1250,14 +1370,17 @@ function makeThing( log, accessoryConfig, api ) {
             function stringCharacteristic( service, property, characteristic, setTopic, getTopic, initialValue ) {
                 // default state
                 state[ property ] = initialValue ? initialValue : '';
+                if( getTopic && characteristic !== Characteristic.Name ) {
+                    setUnknown( property );
+                }
 
                 // set up characteristic
                 var charac = getOrAddCharacteristic( service, characteristic );
                 charac.on( 'get', function( callback ) {
-                    handleGetStateCallback( callback, state[ property ] );
+                    handleGetStateCallback( callback, state[ property ], property );
                 } );
                 if( setTopic ) {
-                    charac.on( 'set', function( value, callback, context ) {
+                    onSetCharacteristic( charac, property, function( value, callback, context ) {
                         if( context !== c_mySetContext ) {
                             state[ property ] = value;
                             mqttPublish( setTopic, property, value );
@@ -1270,9 +1393,10 @@ function makeThing( log, accessoryConfig, api ) {
                 if( getTopic ) {
                     mqttSubscribe( getTopic, property, function( topic, message ) {
                         var newState = message.toString();
-                        if( state[ property ] !== newState ) {
+                        let wasUnknown = setKnown( property );
+                        if( state[ property ] !== newState || wasUnknown ) {
                             state[ property ] = newState;
-                            setCharacteristic( charac, newState );
+                            setCharacteristic( charac, newState, wasUnknown );
                         }
                     } );
                 }
@@ -1287,19 +1411,22 @@ function makeThing( log, accessoryConfig, api ) {
                 }
 
                 state[ property ] = initialValue;
+                if( getTopic || ( !setTopic && needsTopic.includes( characteristic ) ) ) {
+                    setUnknown( property );
+                }
 
                 var charac = getOrAddCharacteristic( service, characteristic );
 
                 // Homekit get
                 if( !eventOnly ) {
                     charac.on( 'get', function( callback ) {
-                        handleGetStateCallback( callback, state[ property ] );
+                        handleGetStateCallback( callback, state[ property ], property );
                     } );
                 }
 
                 // Homekit set
                 if( setTopic ) {
-                    charac.on( 'set', function( value, callback, context ) {
+                    onSetCharacteristic( charac, property, function( value, callback, context ) {
                         if( context !== c_mySetContext ) {
 
                             if( typeof value === "boolean" ) {
@@ -1326,12 +1453,13 @@ function makeThing( log, accessoryConfig, api ) {
                     mqttSubscribe( getTopic, property, function( topic, message ) {
                         let data = message?.toString() ?? '';
                         let newState = mqttToHomekit[ data ];
-                        if( newState !== undefined && ( eventOnly || state[ property ] != newState ) ) {
+                        let wasUnknown = newState !== undefined && setKnown( property ) && !eventOnly;
+                        if( newState !== undefined && ( eventOnly || state[ property ] != newState || wasUnknown ) ) {
                             if( config.logMqtt ) {
                                 log( `Received ${data} - ${property} state is now ${newState}` );
                             }
                             state[ property ] = newState;
-                            setCharacteristic( charac, newState );
+                            setCharacteristic( charac, newState, wasUnknown );
                             raiseEvent( property );
                         }
                         if( newState === undefined && config.logMqtt ) {
@@ -1378,6 +1506,9 @@ function makeThing( log, accessoryConfig, api ) {
                     if( config.topics.getBrightness ) {
                         mqttSubscribe( config.topics.getBrightness, 'brightness', function( topic, message ) {
                             let newState = parseInt( message );
+                            if( isBadNumber( service.getCharacteristic( Characteristic.Brightness ), newState, message ) ) {
+                                return;
+                            }
                             let newOn = ( newState != 0 );
                             if( state.brightness != newState || state.on != newOn ) {
                                 if( newOn ) {
@@ -1387,6 +1518,7 @@ function makeThing( log, accessoryConfig, api ) {
                                 state.on = newOn;
                                 setCharacteristic( service.getCharacteristic( Characteristic.On ), newState != 0 );
                             }
+                            setCombinedKnown( service, [ 'on', 'brightness' ] );
                         } );
                     }
 
@@ -1400,6 +1532,10 @@ function makeThing( log, accessoryConfig, api ) {
                     };
 
                     let publish = () => throttledCall( publishNow, 'brightness_pub', 20 );
+
+                    if( config.topics.getBrightness ) {
+                        setUnknown( 'on', 'brightness' );
+                    }
 
                     // Brightness characteristic
                     addCharacteristic( service, 'brightness', Characteristic.Brightness, 0, () => {
@@ -1934,18 +2070,21 @@ function makeThing( log, accessoryConfig, api ) {
                 // set up characteristic
                 var charac = service.getCharacteristic( Characteristic.CurrentDoorState );
                 charac.on( 'get', function( callback ) {
-                    handleGetStateCallback( callback, mapValueFunc( state[ property ] ) );
+                    handleGetStateCallback( callback, mapValueFunc( state[ property ] ), property, 'targetDoorState' );
                 } );
 
                 // property-changed handler
-                let propChangedHandler = events.targetDoorState = function() {
+                let propChangedHandler = events.targetDoorState = function( wasUnknown ) {
                     setTimeout( () => {
-                        setCharacteristic( charac, mapValueFunc( state[ property ] ) );
+                        setCharacteristic( charac, mapValueFunc( state[ property ] ), wasUnknown === true );
                     }, 1000 );
                 };
 
                 // set initial value
                 state[ property ] = initialValue;
+                if( getTopic ) {
+                    setUnknown( property );
+                }
                 propChangedHandler();
 
                 // subscribe to get topic
@@ -1961,9 +2100,10 @@ function makeThing( log, accessoryConfig, api ) {
                         }
 
                         // if changed, set
-                        if( state[ property ] != newState ) {
+                        let wasUnknown = setKnown( property );
+                        if( state[ property ] != newState || wasUnknown ) {
                             state[ property ] = newState;
-                            propChangedHandler();
+                            propChangedHandler( wasUnknown );
                         }
                     } );
                 }
@@ -2039,6 +2179,9 @@ function makeThing( log, accessoryConfig, api ) {
                     if( config.topics.getRotationSpeed ) {
                         mqttSubscribe( config.topics.getRotationSpeed, 'rotationSpeed', ( topic, message ) => {
                             let newState = parseInt( message );
+                            if( isBadNumber( service.getCharacteristic( Characteristic.RotationSpeed ), newState, message ) ) {
+                                return;
+                            }
                             let newOn = ( newState != 0 );
                             if( state.rotationSpeed != newState || state.on != newOn ) {
                                 if( newOn ) {
@@ -2048,6 +2191,7 @@ function makeThing( log, accessoryConfig, api ) {
                                 state.on = newOn;
                                 setCharacteristic( service.getCharacteristic( Characteristic.On ), newState != 0 );
                             }
+                            setCombinedKnown( service, [ 'on', 'rotationSpeed' ] );
                         } );
                     }
 
@@ -2061,6 +2205,10 @@ function makeThing( log, accessoryConfig, api ) {
                     };
 
                     let publish = () => throttledCall( publishNow, 'rotationSpeed_pub', 20 );
+
+                    if( config.topics.getRotationSpeed ) {
+                        setUnknown( 'on', 'rotationSpeed' );
+                    }
 
                     // RotationSpeed characteristic
                     addCharacteristic( service, 'rotationSpeed', Characteristic.RotationSpeed, 0, () => {
@@ -3661,5 +3809,12 @@ module.exports = function( homebridge ) {
     Eve = new EveHomeKitTypes( homebridge );
     homebridgePath = homebridge.user.storagePath();
 
-    homebridge.registerAccessory( "homebridge-mqttthing", "mqttthing", makeThing );
+    // accessories configured in the "accessories" section of config.json
+    homebridge.registerAccessory( "homebridge-mqttthing", "mqttthing", function( log, config, api ) {
+        return makeThing( log, config, api );
+    } );
+
+    // accessories configured in a platform. Homebridge makes the HomeKit ID of an accessory from the accessory or platform
+    // name ("mqttthing") and the name of the accessory, so both must be the same for users to be able to move to the platform.
+    homebridge.registerPlatform( "homebridge-mqttthing", "mqttthing", makePlatform( makeThing ) );
 };
