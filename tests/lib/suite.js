@@ -232,4 +232,12 @@ module.exports = function( homebridgePackage ) {
         await sleep( 1000 );
         assert.deepEqual( published.filter( ( p ) => p.topic === 'startup/set' ), [] );
     } );
+
+    test( 'color light turned on by the device is shown as on', async () => {
+        for( const [ set, get, message ] of [ [ 'setHSV', 'getHSV', '10,20,100' ], [ 'setRGB', 'getRGB', '255,0,0' ] ] ) {
+            const on = create( { type: 'lightbulb', name: get, topics: { [ set ]: `${get}/set`, [ get ]: `${get}/get` } } ).get( C.On );
+            await send( `${get}/get`, message );
+            await until( () => on.value === true, `${get} to turn on` );
+        }
+    } );
 };

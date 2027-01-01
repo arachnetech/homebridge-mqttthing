@@ -605,7 +605,7 @@ function makeThing( log, accessoryConfig, api ) {
                             var bri = parseInt( comps[ 2 ] );
 
                             if( !config.topics.setOn ) {
-                                var on = bri > 0 ? 1 : 0;
+                                var on = bri > 0;
 
                                 if( on != state.on ) {
                                     state.on = on;
@@ -999,7 +999,7 @@ function makeThing( log, accessoryConfig, api ) {
                     var bri = Math.floor( hsv.v );
 
                     if( !config.topics.setOn ) {
-                        var on = bri > 0 ? 1 : 0;
+                        var on = bri > 0;
 
                         if( on != state.on ) {
                             state.on = on;
