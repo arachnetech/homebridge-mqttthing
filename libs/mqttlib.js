@@ -6,9 +6,29 @@
 const mqtt = require( "mqtt" );
 const path = require( "path" );
 const fs = require( "fs" );
-const jsonpath = require( "jsonpath" );
+const { JSONPath } = require( "jsonpath-plus" );
 
 var mqttlib = new function() {
+
+    //! Hide any password or query string (which may contain a token) in a broker URL, for logging
+    function redactUrl( url ) {
+        return url && url.replace( /(:\/\/[^:@/]*):.*@/, '$1:***@' ).replace( /\?.*$/, '?***' );
+    }
+
+    // MQTT options which must not be logged
+    const secretOptions = [ 'password', 'passphrase', 'key', 'pfx', 'auth', 'headers' ];
+
+    //! Get the first value matching a JSONPath query
+    function queryJson( json, query ) {
+        if( json === null || json === false ) {
+            return query === '$' ? json : undefined; // not supported by JSONPath()
+        }
+        // JSONPath() expects lists of keys without quotes, e.g. [a,b] rather than ["a","b"]
+        const path = query.replace( /\[\s*((?:"[^"]*"|'[^']*')(?:\s*,\s*(?:"[^"]*"|'[^']*'))+)\s*\]/g, ( match, keys ) =>
+            '[' + keys.match( /"[^"]*"|'[^']*'/g ).map( ( key ) => key.slice( 1, -1 ) ).join( ',' ) + ']' );
+        // ignoreEvalErrors: filters on missing properties don't match, rather than failing the query
+        return JSONPath( { path, json, wrap: true, ignoreEvalErrors: true } )[ 0 ];
+    }
 
     function makeCodecPath( codec, homebridgePath ) {
         let codecPath = codec;
@@ -162,9 +182,9 @@ var mqttlib = new function() {
 
         // log MQTT settings
         if( logmqtt ) {
-            log( 'MQTT URL: ' + brokerUrl );
+            log( 'MQTT URL: ' + redactUrl( brokerUrl ) );
             log( 'MQTT options: ' + JSON.stringify( options, function( k, v ) {
-                if( k == "password" ) {
+                if( secretOptions.includes( k ) ) {
                     return undefined; // filter out
                 }
                 return v;
@@ -172,7 +192,16 @@ var mqttlib = new function() {
         }
 
         // create MQTT client
-        var mqttClient = mqtt.connect(brokerUrl, options);
+        var mqttClient;
+        try {
+            mqttClient = mqtt.connect( brokerUrl, options );
+        } catch( ex ) {
+            if( /^ERR_INVALID_(ARG_VALUE|URL)$/.test( ex.code ) ) {
+                // the original message may contain the whole URL, including any password
+                throw new Error( 'Invalid MQTT URL ' + redactUrl( brokerUrl ) );
+            }
+            throw ex;
+        }
         mqttClient.on('error', function (err) {
             log('MQTT Error: ' + err);
         });
@@ -306,9 +335,14 @@ var mqttlib = new function() {
 
             const lastHandler = handler;
             handler = function( intopic, message ) {
-                const json = JSON.parse( message );
-                const values = jsonpath.query( json, jsonpathQuery );
-                const output = values.shift();
+                let output;
+                try {
+                    output = queryJson( JSON.parse( message ), jsonpathQuery );
+                } catch( ex ) {
+                    // don't let a bad message or query stop Homebridge
+                    log( `Ignoring message on topic [${topic}]: not valid JSON, or invalid JSONPath ${jsonpathQuery}` );
+                    return;
+                }
                 if( config.logMqtt ) {
                     log( `jsonpath ${jsonpathQuery} decoded message to [${output}]` );
                 }

@@ -7,6 +7,9 @@
 
 ### Unreleased
 + Updated MQTT library to version 5
++ Fixed Homebridge crashing when a topic using JSONPath receives a message which isn't valid JSON
++ Passwords in the broker URL, and private keys, are no longer written to the log when `logMqtt` is enabled
++ Replaced the JSONPath library, as the previous one depends on a package with a known vulnerability
 + When a broker connection stops responding, 'Keepalive timeout' is now logged before reconnecting
 + Passwords containing ':' now work when given in the broker URL
 
