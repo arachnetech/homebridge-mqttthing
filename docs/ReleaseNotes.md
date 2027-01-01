@@ -5,6 +5,20 @@
 
 # Homebridge MQTT-Thing: Release Notes
 
+### Version 1.1.51
++ **Node.js 18 is no longer supported.** Supported versions are now 20.19+, 22.12+, 24.12+ and 26
++ Added support for Node.js 26 (thanks, AllMightySauron)
++ Fixed accessories with history enabled failing to load on Homebridge 2 (updated fakegato-history to 0.6.7)
++ Avoid 'Characteristic not in required or optional characteristic section' warnings on Homebridge 2
++ Fixed Carbon Monoxide Sensor level and peak level topics
++ Fixed low battery, tampered and fault status updates not reaching HomeKit (thanks, cbrunnkvist and buzzer)
++ Television and irrigation system services are now correctly marked as primary (thanks, cbrunnkvist)
++ Fixed thermostat/heater cooler rejecting current temperatures outside the configured min/max temperature range (thanks, dratha)
++ minTemperature/maxTemperature now only extend - never restrict - the range of accepted current temperatures, including for temperature sensors and weather stations
++ Thermostat no longer adds the non-standard Active characteristic unless setActive/getActive topics are configured
++ Fixed light color being reset on restart when adaptive lighting is enabled (thanks, dxdc)
++ Updated dependencies, including security fixes
+
 ### Version 1.1.50
 + Allow use with Node.js 24 (thanks, rbswift)
 

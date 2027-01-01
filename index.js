@@ -340,6 +340,17 @@ function makeThing( log, accessoryConfig, api ) {
                 return true;
             }
 
+            //! Get (adding if necessary) a characteristic of a service. If the service doesn't list the characteristic
+            //! as required or optional, register it as optional first - otherwise Homebridge 2 logs a warning.
+            function getOrAddCharacteristic( service, characteristic ) {
+                let isKnown = service.testCharacteristic( characteristic ) ||
+                    service.optionalCharacteristics.some( ( c ) => c.UUID === characteristic.UUID );
+                if( !isKnown ) {
+                    service.addOptionalCharacteristic( characteristic );
+                }
+                return service.getCharacteristic( characteristic );
+            }
+
             function setCharacteristic( charac, value ) {
                 if( isValid( charac, value ) ) {
                     charac.setValue( value, undefined, c_mySetContext );
@@ -358,9 +369,9 @@ function makeThing( log, accessoryConfig, api ) {
                 state[ property ] = ( initialValue ? true : false );
 
                 // set up characteristic
-                var charac = service.getCharacteristic( characteristic );
+                var charac = getOrAddCharacteristic( service, characteristic );
                 charac.on( 'get', function( callback ) {
-                    handleGetStateCallback( callback, state[ property ] );
+                    handleGetStateCallback( callback, mapValueForHomebridge( state[ property ], mapValueFunc ) );
                 } );
                 if( setTopic ) {
                     charac.on( 'set', function( value, callback, context ) {
@@ -451,7 +462,7 @@ function makeThing( log, accessoryConfig, api ) {
                 state[ property ] = initialValue || 0;
 
                 // set up characteristic
-                var charac = service.getCharacteristic( characteristic );
+                var charac = getOrAddCharacteristic( service, characteristic );
 
                 // min/max
                 if( Number.isInteger( minValue ) ) {
@@ -472,9 +483,9 @@ function makeThing( log, accessoryConfig, api ) {
                         if( setTopic ) {
                             mqttPublish( setTopic, property, value );
                         }
-                    }
-                    if( options && options.onSet ) {
-                        options.onSet( value, context );
+                        if( options && options.onSet ) {
+                            options.onSet( value, context );
+                        }
                     }
                 };
 
@@ -510,7 +521,7 @@ function makeThing( log, accessoryConfig, api ) {
 
                 state[ property ] = defaultValue;
 
-                var charac = service.getCharacteristic( characteristic );
+                var charac = getOrAddCharacteristic( service, characteristic );
 
                 setCharacteristic( charac, defaultValue );
 
@@ -1181,7 +1192,7 @@ function makeThing( log, accessoryConfig, api ) {
                 let initialValue = options.initialValue || 0;
 
                 // set up characteristic
-                var charac = service.getCharacteristic( characteristic );
+                var charac = getOrAddCharacteristic( service, characteristic );
 
                 if( options.minValue !== undefined ) {
                     charac.props.minValue = options.minValue;
@@ -1236,7 +1247,7 @@ function makeThing( log, accessoryConfig, api ) {
                 state[ property ] = initialValue ? initialValue : '';
 
                 // set up characteristic
-                var charac = service.getCharacteristic( characteristic );
+                var charac = getOrAddCharacteristic( service, characteristic );
                 charac.on( 'get', function( callback ) {
                     handleGetStateCallback( callback, state[ property ] );
                 } );
@@ -1272,7 +1283,7 @@ function makeThing( log, accessoryConfig, api ) {
 
                 state[ property ] = initialValue;
 
-                var charac = service.getCharacteristic( characteristic );
+                var charac = getOrAddCharacteristic( service, characteristic );
 
                 // Homekit get
                 if( !eventOnly ) {
@@ -1538,12 +1549,16 @@ function makeThing( log, accessoryConfig, api ) {
 
             // Characteristic.StatusFault
             function characteristic_StatusFault( service ) {
-                booleanCharacteristic( service, 'statusFault', Characteristic.StatusFault, null, config.topics.getStatusFault );
+                booleanCharacteristic( service, 'statusFault', Characteristic.StatusFault, null, config.topics.getStatusFault, false, function( val ) {
+                    return val ? Characteristic.StatusFault.GENERAL_FAULT : Characteristic.StatusFault.NO_FAULT;
+                } );
             }
 
             // Characteristic.StatusTampered
             function characteristic_StatusTampered( service ) {
-                booleanCharacteristic( service, 'statusTampered', Characteristic.StatusTampered, null, config.topics.getStatusTampered );
+                booleanCharacteristic( service, 'statusTampered', Characteristic.StatusTampered, null, config.topics.getStatusTampered, false, function( val ) {
+                    return val ? Characteristic.StatusTampered.TAMPERED : Characteristic.StatusTampered.NOT_TAMPERED;
+                } );
             }
 
             // Characteristic.AltSensorState to help detecting triggered state with multiple sensors
@@ -1575,7 +1590,9 @@ function makeThing( log, accessoryConfig, api ) {
 
             // Characteristic.StatusLowBattery
             function characteristic_StatusLowBattery( service ) {
-                booleanCharacteristic( service, 'statusLowBattery', Characteristic.StatusLowBattery, null, config.topics.getStatusLowBattery );
+                booleanCharacteristic( service, 'statusLowBattery', Characteristic.StatusLowBattery, null, config.topics.getStatusLowBattery, false, function( val ) {
+                    return val ? Characteristic.StatusLowBattery.BATTERY_LEVEL_LOW : Characteristic.StatusLowBattery.BATTERY_LEVEL_NORMAL;
+                } );
             }
 
             // Characteristic.OccupancyDetected
@@ -1592,15 +1609,24 @@ function makeThing( log, accessoryConfig, api ) {
             }
 
             // Characteristic.CurrentTemperature
+            // The configured min/max temperature range restricts the target/threshold temperatures
+            // that can be set from Homekit, but the current temperature may legitimately lie
+            // outside that range (e.g. a boiler that is switched off), so the configured range is
+            // only ever allowed to widen - never restrict - the accepted value range
             function characteristic_CurrentTemperature( service ) {
                 floatCharacteristic( service, 'currentTemperature', Characteristic.CurrentTemperature,
                     null, config.topics.getCurrentTemperature, 0 );
 
-                // configured temperature ranges
-                if( !tempRange( service, Characteristic.CurrentTemperature ) ) {
-                    // or (old behaviour) allow negative temperatures (down to -100)
-                    let characteristic = service.getCharacteristic( Characteristic.CurrentTemperature );
-                    characteristic.props.minValue = -100;
+                let characteristic = service.getCharacteristic( Characteristic.CurrentTemperature );
+
+                // (old behaviour) allow negative temperatures (down to -100)
+                characteristic.props.minValue = isSet( characteristic.props.minValue )
+                    ? Math.min( characteristic.props.minValue, -100 ) : -100;
+                if( config.minTemperature !== undefined && config.minTemperature < characteristic.props.minValue ) {
+                    characteristic.props.minValue = config.minTemperature;
+                }
+                if( config.maxTemperature !== undefined && ( !isSet( characteristic.props.maxValue ) || config.maxTemperature > characteristic.props.maxValue ) ) {
+                    characteristic.props.maxValue = config.maxTemperature;
                 }
             }
 
@@ -1635,19 +1661,19 @@ function makeThing( log, accessoryConfig, api ) {
 
             // Characteristic.TargetTemperature
             function characteristic_TargetTemperature( service ) {
+                // custom min/max (applied first so the initial value is clamped to the configured range)
+                tempRange( service, Characteristic.TargetTemperature );
+
                 floatCharacteristic( service, 'targetTemperature', Characteristic.TargetTemperature,
                     config.topics.setTargetTemperature, config.topics.getTargetTemperature, 10 );
-
-                // custom min/max
-                tempRange( service, Characteristic.TargetTemperature );
             }
 
             // Characteristic.CoolingThresholdTemperature
             function characteristic_CoolingThresholdTemperature( service ) {
+                tempRange( service, Characteristic.CoolingThresholdTemperature );
+
                 floatCharacteristic( service, 'coolingThresholdTemperature', Characteristic.CoolingThresholdTemperature,
                     config.topics.setCoolingThresholdTemperature, config.topics.getCoolingThresholdTemperature, 25 );
-
-                tempRange( service, Characteristic.CoolingThresholdTemperature );
             }
 
             // Characteristic.RelativeHumidityDehumidifierThreshold
@@ -1657,10 +1683,10 @@ function makeThing( log, accessoryConfig, api ) {
 
             // Characteristic.HeatingThresholdTemperature
             function characteristic_HeatingThresholdTemperature( service ) {
+                tempRange( service, Characteristic.HeatingThresholdTemperature );
+
                 floatCharacteristic( service, 'heatingThresholdTemperature', Characteristic.HeatingThresholdTemperature,
                     config.topics.setHeatingThresholdTemperature, config.topics.getHeatingThresholdTemperature, 20 );
-
-                tempRange( service, Characteristic.HeatingThresholdTemperature );
             }
 
             // Characteristic.CurrentRelativeHumidity
@@ -3294,11 +3320,11 @@ function makeThing( log, accessoryConfig, api ) {
                 service = new Service.CarbonMonoxideSensor(name, subtype);
                 characteristic_CarbonMonoxideDetected(service);
                 addSensorOptionalCharacteristics(service);
-                if (config.topics.getcarbonMonoxideLevel) {
-                    characteristic_carbonMonoxideLevel(service);
+                if (config.topics.getCarbonMonoxideLevel) {
+                    characteristic_CarbonMonoxideLevel(service);
                 }
-                if (config.topics.getcarbonMonoxidePeakLevel) {
-                    characteristic_carbonMonoxidePeakLevel(service);
+                if (config.topics.getCarbonMonoxidePeakLevel) {
+                    characteristic_CarbonMonoxidePeakLevel(service);
                 }
             } else if( configType == 'valve' ) {
                 service = new Service.Valve( name, subtype );
@@ -3314,7 +3340,10 @@ function makeThing( log, accessoryConfig, api ) {
                 addSensorOptionalCharacteristics( service );
             } else if( configType == 'thermostat' ) {
                 service = new Service.Thermostat( name, subtype );
-                characteristic_Active( service );
+                // Active is not part of the Thermostat service, so only add it when configured
+                if( config.topics.setActive || config.topics.getActive ) {
+                    characteristic_Active( service );
+                }
                 characteristic_CurrentHeatingCoolingState( service );
                 characteristic_TargetHeatingCoolingState( service );
                 characteristic_CurrentTemperature( service );
@@ -3364,7 +3393,7 @@ function makeThing( log, accessoryConfig, api ) {
                 }
             } else if( configType == 'television' ) {
                 service = new Service.Television( name, subtype );
-                service.isPrimaryService = true;
+                service.setPrimaryService();
                 characteristic_Active( service );
                 service.setCharacteristic( Characteristic.ActiveIdentifier, 0 );
                 service.setCharacteristic( Characteristic.ConfiguredName, name );
@@ -3421,7 +3450,7 @@ function makeThing( log, accessoryConfig, api ) {
                 }
             } else if( config.type == 'irrigationSystem' ) {
                 service = new Service.IrrigationSystem( name, subtype );
-                service.isPrimaryService = true;
+                service.setPrimaryService();
                 if( !config.topics ) {
                     config.topics = {};
                 }
@@ -3524,7 +3553,7 @@ function makeThing( log, accessoryConfig, api ) {
 
                 // name override
                 if( config.nameOverride ) {
-                    service.setCharacteristic( Characteristic.ConfiguredName, config.nameOverride );
+                    getOrAddCharacteristic( service, Characteristic.ConfiguredName ).setValue( config.nameOverride );
                 }
             }
 
