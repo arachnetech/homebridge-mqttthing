@@ -25,10 +25,17 @@
         savedNames = platforms.map( ( platform ) => platform.accessories.map( ( accessory ) => accessory.name ) );
     }
 
-    //! Pass the configuration to Homebridge, which saves it when the user clicks Save
+    //! Pass the configuration to the Homebridge UI, which saves it when the user clicks Save
+    async function sendConfig() {
+        // It merges each platform with the previous one at the same position, which would keep settings (and child bridges)
+        // which were removed. So remove all platforms first.
+        homebridge.updatePluginConfig( [] );
+        await homebridge.updatePluginConfig( platforms );
+    }
+
     async function update() {
         hasChanges = true;
-        await homebridge.updatePluginConfig( platforms );
+        await sendConfig();
         const isValid = !jsonError && platforms.every( ( platform ) => !getProblems( platform.accessories ).some( Boolean ) );
         if( isValid ) {
             homebridge.enableSaveButton();
@@ -171,7 +178,7 @@
             old = { accessories: [], problems: [] };
             // the Homebridge UI still has the configuration from before, which it would save
             setPlatforms( result.platforms );
-            await homebridge.updatePluginConfig( platforms );
+            await sendConfig();
             $( 'moved' ).textContent = `${count === 1 ? '1 accessory was' : `${count} accessories were`} moved. ` +
                 `Click Save, and then restart Homebridge. The backup is called ${result.backup}.`;
             $( 'moved' ).hidden = false;
