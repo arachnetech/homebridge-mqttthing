@@ -1,10 +1,10 @@
 {
   "name": "homebridge-mqttthing",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "description": "Homebridge plugin supporting various services over MQTT",
   "main": "index.js",
   "scripts": {
-    "test": "node --test --test-force-exit tests/homebridge1.test.js tests/homebridge2.test.js",
+    "test": "node --test --test-force-exit tests/settings.test.js tests/move.test.js tests/homebridge1.test.js tests/homebridge2.test.js",
     "start": "homebridge -P . -U test"
   },
   "engines": {
@@ -71,6 +71,7 @@
   },
   "homepage": "https://github.com/arachnetech/homebridge-mqttthing#readme",
   "dependencies": {
+    "@homebridge/plugin-ui-utils": "^2.1.2",
     "fakegato-history": "^0.6.7",
     "homebridge-lib": "^7.2.0",
     "jsonpath-plus": "^10.4.0",

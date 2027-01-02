@@ -1,0 +1,45 @@
+<style>
+    .mqttthing-row { cursor: pointer; }
+    #mqttthing textarea { font-family: monospace; font-size: 0.85rem; white-space: pre; }
+</style>
+
+<div id="mqttthing">
+    <div id="list" hidden>
+        <div class="alert alert-info" id="old" hidden>
+            <p class="mb-2" id="old-text"></p>
+            <button type="button" class="btn btn-primary" id="show-move">Move my accessories</button>
+        </div>
+        <div class="alert alert-success" id="moved" role="status" hidden></div>
+        <div id="platforms"></div>
+    </div>
+
+    <div id="move" hidden>
+        <h5>Move accessories to the platform</h5>
+        <ul class="mb-3" id="move-list"></ul>
+        <ul class="mb-3">
+            <li>They keep their names, rooms and automations in HomeKit.</li>
+            <li>A backup is made first. To go back, restore it under JSON Config in the Homebridge UI.</li>
+            <li>After a restart, they show "No Response" until the first message is received for them. Devices which publish their
+                state as retained messages show it immediately.</li>
+        </ul>
+        <div class="alert alert-warning" id="move-problem" role="alert" hidden></div>
+        <div class="text-end">
+            <button type="button" class="btn btn-secondary me-2" id="cancel-move">Cancel</button>
+            <button type="button" class="btn btn-primary" id="confirm-move">Move</button>
+        </div>
+    </div>
+
+    <div id="edit" hidden>
+        <div class="d-flex align-items-center mb-2">
+            <button type="button" class="btn btn-secondary me-3" id="back">Back to the list</button>
+            <h5 class="mb-0 me-auto text-break" id="title"></h5>
+            <button type="button" class="btn btn-secondary ms-2" id="toggle"></button>
+        </div>
+        <div class="alert alert-warning py-2 mb-2" id="problem" role="alert" hidden></div>
+        <p class="small mb-2" id="note" hidden></p>
+        <textarea class="form-control" id="json" rows="22" spellcheck="false" aria-label="JSON" hidden></textarea>
+    </div>
+</div>
+
+<script src="merge.js"></script>
+<script src="app.js"></script>

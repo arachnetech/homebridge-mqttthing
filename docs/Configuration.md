@@ -15,6 +15,8 @@ MQTT topics used fall into two categories:
 
 **All values shown below (often within <>) are comments/descriptions, and should not be copied into your configuration file. For an example of an actual configuration file, please see `test/config.json`.**
 
+   * [Platform](#platform)
+   * [Moving accessories to the platform](#moving-accessories-to-the-platform)
    * [General Settings](#general-settings)
    * [MQTT Settings](#mqtt-settings)
    * [MQTT Topics](#mqtt-topics)
@@ -29,6 +31,74 @@ MQTT topics used fall into two categories:
    * [Validation](#validation)
    * [Accessories](#accessories)
    * [Grouped Accessories](#grouped-accessories)
+
+## Platform
+
+Add the accessories to the `accessories` list of the `mqttthing` platform. This is what the settings form in the Homebridge UI does:
+
+```javascript
+"platforms": [
+    {
+        "platform": "mqttthing",
+        "name": "MQTTThing",
+        "url": "mqtt://192.168.1.235:1883",
+        "username": "MQTT_username",
+        "password": "MQTT_password",
+        "accessories": [
+            {
+                "type": "lightbulb",
+                "name": "My lightbulb",
+                "topics": { "getOn": "light/get", "setOn": "light/set" }
+            },
+            {
+                "type": "smokeSensor",
+                "name": "My smoke sensor",
+                "topics": { "getSmokeDetected": "smoke/get" }
+            }
+        ]
+    }
+]
+```
+
+Each accessory has the same settings as described below, but without `accessory`. Names must be unique within the platform.
+
+These settings of the platform are used by all accessories which don't have their own:
+
+   * `codec`
+   * `logMqtt`, which enables logging for all accessories
+   * `url`, `username`, `password`, `mqttOptions` and `mqttPubOptions`. Accessories with their own `url` don't use any of these, so that passwords aren't sent to another broker.
+
+Accessories can also still be configured separately in the `accessories` section of `config.json`, as in version 1. The settings form in the Homebridge UI doesn't show those, so they must be edited in the JSON editor.
+
+The settings page in the Homebridge UI only changes what you edit. Settings which its form doesn't show, such as [apply functions](#apply-functions) and the `services` of [grouped accessories](#grouped-accessories), are kept. Use 'Edit as JSON' to see and change them. When an accessory is renamed on this page, its `uuid_base` is set to the old name, so that it keeps its room and automations in HomeKit.
+
+### Differences from separate accessories
+
+Accessories in the platform only show HomeKit what is really known:
+
+   * An accessory shows "No Response" until the first valid message has been received on its `getXXX` topic. Publish states as **retained** messages to have them immediately after a restart, or use [startPub](#publishing-values-on-start-up) to ask the device for its state.
+   * An accessory shows "No Response" after a minute without a connection to the MQTT server.
+   * Commands fail if there is no connection, and aren't sent later.
+   * An accessory with invalid MQTT settings shows "No Response", rather than being removed from HomeKit.
+
+### Moving accessories to the platform
+
+See also [Updating from version 1 to version 2](UpdatingTo2.md).
+
+Accessories keep their room, name and automations in HomeKit if they stay on the same bridge, with the same `name`.
+
+In the Homebridge UI, open the settings of this plugin and click **Move my accessories**. It makes a backup of `config.json`, and moves all accessories at once. Accessories on child bridges stay on them, with a platform for each child bridge. Click Save afterwards, and then restart Homebridge with the power button in the menu. The message after saving only offers to restart child bridges, which isn't enough after moving accessories, so close it.
+
+To go back, restore the backup under JSON Config in the Homebridge UI, and then restart Homebridge.
+
+To move them by hand instead:
+
+1. Make a backup of Homebridge.
+2. In `config.json`, add the platform as shown above. Move each accessory from the top-level `accessories` section to the `accessories` list of the platform, and remove its `"accessory": "mqttthing"` line. Don't change its `name`, or its `uuid_base` if it has one.
+3. If the accessories use a child bridge, move their `_bridge` setting to the platform without changing it. Accessories on different child bridges need a platform each, with the `_bridge` setting of that child bridge.
+4. Save everything in one go, and then restart Homebridge. If Homebridge is restarted while an accessory is missing from the configuration, HomeKit forgets its room and automations.
+
+To change the name of an accessory in `config.json` without losing its room and automations, add `"uuid_base"` with its old name as the value. The settings page does this by itself.
 
 ## Common Settings
 
@@ -70,7 +140,7 @@ The following settings apply to all device types:
 
 ### General Settings
 
-`accessory` - must always be set to the value `mqttthing` in order to use **homebridge-mqttthing**
+`accessory` - must be set to the value `mqttthing` for an accessory outside of the [platform](#platform), in order to use **homebridge-mqttthing**
 
 `type` - one of the supported accessory types listed below
 
