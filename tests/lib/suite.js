@@ -346,6 +346,33 @@ module.exports = function( homebridgePackage ) {
         }
     } );
 
+    test( 'platform: first value is only a change if it differs, and is counted once', async () => {
+        const eve = ( id ) => `E863F${id}-079E-48FF-8F27-9C2605A29F52`;
+        for( const [ type, topic, characteristic ] of [
+            [ 'contactSensor', 'getContactSensorState', C.ContactSensorState ],
+            [ 'motionSensor', 'getMotionDetected', C.MotionDetected ],
+            [ 'switch', 'getOn', C.On ]
+        ] ) {
+            for( const [ first, changes ] of [ [ 'false', 0 ], [ 'true', 1 ] ] ) {
+                const t = `firstvalue/${type}/${first}`;
+                const [ accessory ] = createPlatform( { accessories: [ { type, name: t.replaceAll( '/', ' ' ), history: true, topics: { [ topic ]: t } } ] } );
+                const find = ( uuid ) => accessory.getServices().flatMap( ( s ) => s.characteristics ).find( ( c ) => c.UUID === uuid );
+                const opened = find( eve( '129' ) );
+                const openedBefore = opened && opened.value;
+                let notified = 0;
+                find( characteristic.UUID ).on( 'change', ( change ) => {
+                    notified += change.reason === 'event' ? 1 : 0;
+                } );
+                await send( t, first );
+                await until( () => notified > 0, `${t} notification` );
+                assert.equal( Boolean( find( eve( '11A' ) ) ), changes > 0, `${t}: last activation` );
+                if( opened ) {
+                    assert.equal( opened.value - openedBefore, changes, `${t}: times opened` );
+                }
+            }
+        }
+    } );
+
     test( 'platform: light has no value until it is received', async () => {
         const light = createStrict( { type: 'lightbulb', name: 'plight', topics: { getHSV: 'plight/get', setHSV: 'plight/set' } } );
         assert.equal( await read( light( C.Hue ) ), undefined );

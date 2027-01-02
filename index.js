@@ -401,6 +401,17 @@ function makeThing( log, accessoryConfig, api, strict = false ) {
                 }
             }
 
+            //! Call handler when a characteristic changes. In strict mode, the first value received is sent to HomeKit even if it's the
+            //! same as the initial value, and with an extra event. Neither is a change of the device.
+            function onChange( charac, handler ) {
+                charac.on( 'change', function( obj ) {
+                    const isRepeated = obj.reason === 'event' || ( obj.context === c_mySetContext && obj.oldValue === obj.newValue );
+                    if( !strict || !isRepeated ) {
+                        handler( obj );
+                    }
+                } );
+            }
+
             // Properties which are received together in a single message, and their characteristics
             const combinedCharacteristics = {
                 on: Characteristic.On, hue: Characteristic.Hue, sat: Characteristic.Saturation, bri: Characteristic.Brightness,
@@ -1481,7 +1492,7 @@ function makeThing( log, accessoryConfig, api, strict = false ) {
                 // get characteristic to be logged
                 var charac = service.getCharacteristic( Characteristic.On );
                 // attach change callback for this characteristic
-                charac.on( 'change', function( obj ) {
+                onChange( charac, function( obj ) {
                     var logEntry = {
                         time: Math.floor( Date.now() / 1000 ),  // seconds (UTC)
                         status: ( obj.newValue ? 1 : 0 )  // fakegato-history logProperty 'status' for switch
@@ -1647,7 +1658,7 @@ function makeThing( log, accessoryConfig, api, strict = false ) {
                 // get characteristic to be logged
                 var charac = service.getCharacteristic( Characteristic.MotionDetected );
                 // attach change callback for this characteristic
-                charac.on( 'change', function( obj ) {
+                onChange( charac, function( obj ) {
                     var logEntry = {
                         time: Math.floor( Date.now() / 1000 ),  // seconds (UTC)
                         status: ( obj.newValue ? 1 : 0 )  // fakegato-history logProperty 'status' for motion sensor
@@ -1985,7 +1996,7 @@ function makeThing( log, accessoryConfig, api, strict = false ) {
                     addCharacteristic( service, 'closedDuration', Eve.Characteristics.ClosedDuration, 0 );
 
                     // attach change callback for this characteristic
-                    charac.on( 'change', function( obj ) {
+                    onChange( charac, function( obj ) {
                         var logEntry = {
                             time: Math.floor( Date.now() / 1000 ),  // seconds (UTC)
                             status: obj.newValue  // fakegato-history logProperty 'status' for contact sensor
@@ -2711,7 +2722,7 @@ function makeThing( log, accessoryConfig, api, strict = false ) {
 
                 // if valve is active, main service must also be active
                 // if none of the valves is active, main service should be deactivated (except with config.noAutoInactive)
-                valveActive.on( 'change', function( obj ) {
+                onChange( valveActive, function( obj ) {
                     if( obj.newValue == Characteristic.Active.ACTIVE && !state.active ) {
                         state.active = true;
                         mainActive.setValue( Characteristic.Active.ACTIVE, undefined, 'valve activated' );
@@ -2731,7 +2742,7 @@ function makeThing( log, accessoryConfig, api, strict = false ) {
                 } );
 
                 // if main service is set to inactive, valves should also be inactive
-                mainActive.on( 'change', function( obj ) {
+                onChange( mainActive, function( obj ) {
                     if( obj.newValue == Characteristic.Active.INACTIVE && state[ 'active-' + subIdx ] ) {
                         state[ 'active-' + subIdx ] = false;
                         valveActive.setValue( Characteristic.Active.INACTIVE, undefined, 'main off' );
@@ -2740,7 +2751,7 @@ function makeThing( log, accessoryConfig, api, strict = false ) {
 
                 // if valve is inUse, main service must also be inUse
                 // if none of the valves is inUse, main service should not be inUse anymore
-                valveInUse.on( 'change', function( obj ) {
+                onChange( valveInUse, function( obj ) {
                     if( obj.newValue == Characteristic.InUse.IN_USE && !state.inUse ) {
                         state.inUse = true;
                         mainInUse.updateValue( Characteristic.InUse.IN_USE );
@@ -2849,7 +2860,7 @@ function makeThing( log, accessoryConfig, api, strict = false ) {
                 if( service.testCharacteristic( Characteristic.SetDuration ) ) {
                     if( config.durationTimer ) {
                         // add durationTimer (turn off timer)
-                        characInUse.on( 'change', function( obj ) {
+                        onChange( characInUse, function( obj ) {
                             if( obj.newValue == Characteristic.InUse.IN_USE ) {
                                 state[ property_durationEndTime ] = Math.floor( Date.now() / 1000 ) + state[ property_setDuration ];
                                 durationTimer = setTimeout( timerFunc, state[ property_setDuration ] * 1000 );
@@ -2862,7 +2873,7 @@ function makeThing( log, accessoryConfig, api, strict = false ) {
                         } );
                     } else {
                         // device will handle the timer by itself
-                        characInUse.on( 'change', function( obj ) {
+                        onChange( characInUse, function( obj ) {
                             if( obj.newValue == Characteristic.InUse.IN_USE ) {
                                 state[ property_durationEndTime ] = Math.floor( Date.now() / 1000 ) + state[ property_setDuration ];
                             }
@@ -2871,7 +2882,7 @@ function makeThing( log, accessoryConfig, api, strict = false ) {
                     }
                 } else if( config.turnOffAfterms ) {
                     // no SetDuration Characteristic configured, but turnOffAfterms
-                    characActive.on( 'change', function( obj ) {
+                    onChange( characActive, function( obj ) {
                         if( obj.newValue == Characteristic.Active.ACTIVE ) {
                             state[ property_durationEndTime ] = Math.floor( ( Date.now() + config.turnOffAfterms ) / 1000 );
                         }
@@ -2881,7 +2892,7 @@ function makeThing( log, accessoryConfig, api, strict = false ) {
 
                 // update durationEndTime once when 'SetDuration' changes (if 'SetDuration' exists)
                 if( service.testCharacteristic( Characteristic.SetDuration ) ) {
-                    service.getCharacteristic( Characteristic.SetDuration ).on( 'change', function( obj ) {
+                    onChange( service.getCharacteristic( Characteristic.SetDuration ), function( obj ) {
                         // extend or shorten duration
                         let maxEndTime = Math.floor( Date.now() / 1000 ) + obj.newValue;
                         let newEndTime = state[ property_durationEndTime ] + ( obj.newValue - obj.oldValue );
